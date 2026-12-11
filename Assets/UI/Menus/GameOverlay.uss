@@ -36,3 +36,48 @@
     margin-top: var(--pf-space-3);
     margin-bottom: 0;
 }
+
+/* Under the crosshair: what Interact would do. */
+.hud-prompt {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    margin-top: 22px;
+    -unity-text-align: upper-center;
+    font-size: var(--pf-fs-body);
+    color: var(--pf-text);
+    text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+.hud-prompt--quiet {
+    color: var(--pf-text-dim);
+}
+
+/* Bottom-left: what this player carries (lost if caught, until banked). */
+.hud-carried {
+    position: absolute;
+    left: var(--pf-space-6);
+    bottom: var(--pf-space-6);
+    padding: var(--pf-space-3) var(--pf-space-4);
+    background-color: rgba(10, 11, 12, 0.55);
+    border-left-width: 2px;
+    border-left-color: var(--pf-accent);
+    border-radius: var(--pf-radius);
+}
+
+.hud-carried__title {
+    font-size: var(--pf-fs-caption);
+    color: var(--pf-text-faint);
+    letter-spacing: 2px;
+    margin-bottom: var(--pf-space-1);
+}
+
+.hud-carried__line {
+    font-size: var(--pf-fs-body);
+    color: var(--pf-text);
+}
+
+.hud-carried__line--empty {
+    color: var(--pf-text-faint);
+}

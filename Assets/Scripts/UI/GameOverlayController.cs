@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
@@ -12,8 +12,9 @@ using UnityEngine.UIElements;
 namespace PottersField.UI
 {
     /// <summary>
-    /// In-game overlay: the crosshair, and the pause menu (Esc) with invites and leaving. Co-op doesn't
-    /// stop the world, so "pause" only frees the cursor and stops this player's input.
+    /// In-game overlay: the crosshair and what Interact would do under it, the loot this player carries, and
+    /// the pause menu (Esc) with invites and leaving. Co-op doesn't stop the world, so "pause" only frees the
+    /// cursor and stops this player's input.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     [DisallowMultipleComponent]
@@ -35,14 +36,25 @@ namespace PottersField.UI
         private Button m_Resume;
         private Button m_Invite;
         private Button m_Leave;
+        private Label m_Prompt;
+        private Label m_CarriedValuables;
+        private Label m_CarriedBones;
         private GraveField m_Field;
         private Digger m_Digger;
+        private PlayerLoot m_Loot;
+        private string m_InteractKey = "E";
 
         private void Awake()
         {
             m_Panel = GetComponent<PanelRenderer>();
             m_Panel.RegisterUIReloadCallback(OnUIReload);
             m_Cancel = InputSystem.actions.FindAction("UI/Cancel", true);
+            var interact = InputSystem.actions.FindAction("Player/Interact", true);
+            var key = interact.GetBindingDisplayString(InputBinding.MaskByGroup("Keyboard&Mouse"));
+            if (!string.IsNullOrEmpty(key))
+            {
+                m_InteractKey = key;
+            }
         }
 
         private void OnEnable()
@@ -76,6 +88,9 @@ namespace PottersField.UI
             m_Resume = root.Q<Button>("resume");
             m_Invite = root.Q<Button>("invite");
             m_Leave = root.Q<Button>("leave");
+            m_Prompt = root.Q<Label>("prompt");
+            m_CarriedValuables = root.Q<Label>("carried-valuables");
+            m_CarriedBones = root.Q<Label>("carried-bones");
 
             m_Resume.clicked += Resume;
             m_Invite.clicked += OnInvite;
@@ -92,18 +107,71 @@ namespace PottersField.UI
             {
                 player.InputEnabled = !IsPaused;
             }
-            if (m_Crosshair != null)
+            if (player != null && m_Digger == null)
             {
-                if (player != null && m_Digger == null)
-                {
-                    m_Digger = player.GetComponent<Digger>();
-                }
-                m_Crosshair.EnableInClassList("crosshair--target", player != null && m_Digger != null && m_Digger.Target != null);
+                m_Digger = player.GetComponent<Digger>();
+                m_Loot = player.GetComponent<PlayerLoot>();
+            }
+            if (m_Field == null)
+            {
+                m_Field = FindAnyObjectByType<GraveField>();
+            }
+            if (Root != null)
+            {
+                RefreshAim(player != null);
+                RefreshCarried(player != null);
             }
             if (IsPaused)
             {
                 RefreshPlayers();
             }
+        }
+
+        private void RefreshAim(bool hasPlayer)
+        {
+            var canDig = hasPlayer && m_Digger != null && m_Digger.Target != null;
+            var open = hasPlayer && m_Loot != null && m_Field != null ? m_Loot.AimedOpenGrave : null;
+            var state = open != null ? m_Field.GetState(open.Id) : default;
+
+            string prompt = null;
+            var quiet = false;
+            if (open != null && state.HasLoot)
+            {
+                var what = state.Loot == GraveLoot.Valuables
+                    ? $"valuables (worth {state.Amount})"
+                    : state.Amount == 1 ? "a bone" : $"{state.Amount} bones";
+                prompt = $"<b>{m_InteractKey}</b>  Take {what}";
+            }
+            else if (open != null)
+            {
+                prompt = state.Loot == GraveLoot.Empty ? "Empty grave" : "Nothing left";
+                quiet = true;
+            }
+
+            m_Crosshair.EnableInClassList("crosshair--target", canDig || (open != null && state.HasLoot));
+            m_Prompt.EnableInClassList("hidden", prompt == null || IsPaused);
+            m_Prompt.EnableInClassList("hud-prompt--quiet", quiet);
+            if (prompt != null && m_Prompt.text != prompt)
+            {
+                m_Prompt.text = prompt;
+            }
+        }
+
+        private void RefreshCarried(bool hasPlayer)
+        {
+            var valuables = hasPlayer && m_Loot != null ? m_Loot.Valuables : 0;
+            var bones = hasPlayer && m_Loot != null ? m_Loot.Bones : 0;
+            SetLine(m_CarriedValuables, valuables == 0 ? "No valuables" : $"Valuables worth {valuables}", valuables == 0);
+            SetLine(m_CarriedBones, bones == 0 ? "No bones" : bones == 1 ? "1 bone" : $"{bones} bones", bones == 0);
+        }
+
+        private static void SetLine(Label label, string text, bool empty)
+        {
+            if (label.text != text)
+            {
+                label.text = text;
+            }
+            label.EnableInClassList("hud-carried__line--empty", empty);
         }
 
         public void Pause() => SetPaused(true);

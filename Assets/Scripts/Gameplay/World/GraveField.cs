@@ -10,8 +10,10 @@ namespace PottersField.Gameplay
     /// NetworkVariable (late joiners included), and each machine builds the same field locally, so no grave is
     /// sent over the network. Graves are rows of plots grouped into sections, split by aisles, with gaps, leaning
     /// markers and a mix of headstones, crosses and stakes.
-    /// It also owns digging: how far each grave has been dug is one synced list indexed by grave id, written
-    /// only by the host. Players ask the host to strike through <see cref="Digger"/>.
+    /// It also owns each grave's state (<see cref="GraveState"/>: strikes, then what it held once open) as one
+    /// synced list indexed by grave id, written only by the host. Players ask the host to strike through
+    /// <see cref="Digger"/> and to take loot through <see cref="PlayerLoot"/>. Contents are rolled by the host
+    /// only when a grave opens, from the run seed, so clients can't know them early and a save needs only the seed.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GraveField : NetworkBehaviour
@@ -69,8 +71,17 @@ namespace PottersField.Gameplay
         [SerializeField, Min(1)] private int m_SprayCount = 14;
         [SerializeField, Range(0f, 1f)] private float m_ThunkVolume = 0.8f;
 
+        [Header("Contents (one district for now; tune in playtests)")]
+        [SerializeField, Min(0f)] private float m_EmptyWeight = 35f;
+        [SerializeField, Min(0f)] private float m_ValuablesWeight = 40f;
+        [SerializeField, Min(0f)] private float m_BonesWeight = 25f;
+        [Tooltip("Total value of the valuables in one grave (inclusive).")]
+        [SerializeField] private Vector2Int m_ValuablesValue = new(5, 30);
+        [Tooltip("Bones in one grave (inclusive).")]
+        [SerializeField] private Vector2Int m_BonesCount = new(1, 4);
+
         private readonly NetworkVariable<int> m_Seed = new();
-        private NetworkList<byte> m_Strikes;
+        private NetworkList<GraveState> m_States;
         private AudioClip m_Thunk;
         private readonly List<Grave> m_Graves = new();
         private Transform m_Root;
@@ -89,8 +100,8 @@ namespace PottersField.Gameplay
 
         public int StrikesToOpen => m_StrikesToOpen;
 
-        /// <summary>Raised on every machine when a grave's dig progress changes: (grave id, strikes so far).</summary>
-        public event Action<int, int> DigProgressChanged;
+        /// <summary>Raised on every machine when a grave's state changes (grave id).</summary>
+        public event Action<int> GraveChanged;
 
         /// <summary>Host only: a strike landed (grave id, striking client). Noise hooks in here.</summary>
         public event Action<int, ulong> Struck;
@@ -101,7 +112,7 @@ namespace PottersField.Gameplay
         private void Awake()
         {
             // NetworkList must be created in Awake, not at declaration.
-            m_Strikes = new NetworkList<byte>();
+            m_States = new NetworkList<GraveState>();
         }
 
         public override void OnNetworkSpawn()
@@ -111,14 +122,14 @@ namespace PottersField.Gameplay
                 m_Seed.Value = m_FixedSeed != 0 ? m_FixedSeed : PickSeed();
             }
             m_Seed.OnValueChanged += OnSeedChanged;
-            m_Strikes.OnListChanged += OnStrikesChanged;
+            m_States.OnListChanged += OnStatesChanged;
             Build(m_Seed.Value);
         }
 
         public override void OnNetworkDespawn()
         {
             m_Seed.OnValueChanged -= OnSeedChanged;
-            m_Strikes.OnListChanged -= OnStrikesChanged;
+            m_States.OnListChanged -= OnStatesChanged;
         }
 
         public override void OnDestroy()
@@ -132,8 +143,10 @@ namespace PottersField.Gameplay
 
         private void OnSeedChanged(int previous, int current) => Build(current);
 
-        public int GetStrikes(int graveId) =>
-            graveId >= 0 && graveId < m_Strikes.Count ? m_Strikes[graveId] : 0;
+        public GraveState GetState(int graveId) =>
+            graveId >= 0 && graveId < m_States.Count ? m_States[graveId] : default;
+
+        public int GetStrikes(int graveId) => GetState(graveId).Strikes;
 
         public bool IsOpen(int graveId) => GetStrikes(graveId) >= m_StrikesToOpen;
 
@@ -143,31 +156,87 @@ namespace PottersField.Gameplay
         /// </summary>
         internal bool TryStrike(int graveId, ulong strikerId, Vector3 strikerPosition, float maxDistance)
         {
-            if (!IsServer || graveId < 0 || graveId >= m_Graves.Count || graveId >= m_Strikes.Count)
+            if (!IsServer || !InReach(graveId, strikerPosition, maxDistance))
             {
                 return false;
             }
-            var strikes = (int)m_Strikes[graveId];
-            if (strikes >= m_StrikesToOpen)
-            {
-                return false;
-            }
-            var offset = m_Graves[graveId].transform.position - strikerPosition;
-            offset.y = 0f;
-            if (offset.sqrMagnitude > maxDistance * maxDistance)
+            var state = m_States[graveId];
+            if (state.Strikes >= m_StrikesToOpen)
             {
                 return false;
             }
 
-            strikes++;
-            m_Strikes[graveId] = (byte)strikes;
+            state.Strikes++;
+            var opened = state.Strikes >= m_StrikesToOpen;
+            if (opened)
+            {
+                RollContents(graveId, ref state);
+            }
+            m_States[graveId] = state;
             StrikeEffectsRpc(graveId, strikerId, RpcTarget.Not(strikerId, RpcTargetUse.Temp));
             Struck?.Invoke(graveId, strikerId);
-            if (strikes >= m_StrikesToOpen)
+            if (opened)
             {
                 Opened?.Invoke(graveId, strikerId);
             }
             return true;
+        }
+
+        /// <summary>
+        /// Host only. Empties an open grave's loot for a player standing close enough. Returns what was taken.
+        /// </summary>
+        internal bool TryTake(int graveId, Vector3 takerPosition, float maxDistance, out GraveLoot loot, out int amount)
+        {
+            loot = GraveLoot.Unknown;
+            amount = 0;
+            if (!IsServer || !InReach(graveId, takerPosition, maxDistance))
+            {
+                return false;
+            }
+            var state = m_States[graveId];
+            if (state.Strikes < m_StrikesToOpen || !state.HasLoot)
+            {
+                return false;
+            }
+            loot = state.Loot;
+            amount = state.Amount;
+            state.Amount = 0;
+            m_States[graveId] = state;
+            return true;
+        }
+
+        private bool InReach(int graveId, Vector3 position, float maxDistance)
+        {
+            if (graveId < 0 || graveId >= m_Graves.Count || graveId >= m_States.Count)
+            {
+                return false;
+            }
+            var offset = m_Graves[graveId].transform.position - position;
+            offset.y = 0f;
+            return offset.sqrMagnitude <= maxDistance * maxDistance;
+        }
+
+        // Its own stream per grave, from the run seed, so the order graves are opened in doesn't matter.
+        private void RollContents(int graveId, ref GraveState state)
+        {
+            var rng = new SeededRandom(unchecked(Seed * 486187739 + graveId * 16777619 + 0x5BD1));
+            var total = m_EmptyWeight + m_ValuablesWeight + m_BonesWeight;
+            var pick = rng.Value * total;
+            if (total <= 0f || pick < m_EmptyWeight)
+            {
+                state.Loot = GraveLoot.Empty;
+                state.Amount = 0;
+            }
+            else if (pick < m_EmptyWeight + m_ValuablesWeight)
+            {
+                state.Loot = GraveLoot.Valuables;
+                state.Amount = (byte)Mathf.Clamp(rng.Range(m_ValuablesValue.x, m_ValuablesValue.y + 1), 1, 255);
+            }
+            else
+            {
+                state.Loot = GraveLoot.Bones;
+                state.Amount = (byte)Mathf.Clamp(rng.Range(m_BonesCount.x, m_BonesCount.y + 1), 1, 255);
+            }
         }
 
         [Rpc(SendTo.SpecifiedInParams)]
@@ -202,24 +271,26 @@ namespace PottersField.Gameplay
             AudioSource.PlayClipAtPoint(m_Thunk, position, m_ThunkVolume);
         }
 
-        private void OnStrikesChanged(NetworkListEvent<byte> change)
+        private void OnStatesChanged(NetworkListEvent<GraveState> change)
         {
-            if (change.Type == NetworkListEvent<byte>.EventType.Value && change.Index < m_Graves.Count)
+            if (change.Type == NetworkListEvent<GraveState>.EventType.Value && change.Index < m_Graves.Count)
             {
-                ApplyProgress(change.Index);
+                ApplyState(change.Index);
                 return;
             }
             for (var i = 0; i < m_Graves.Count; i++)
             {
-                ApplyProgress(i);
+                ApplyState(i);
             }
         }
 
-        private void ApplyProgress(int graveId)
+        private void ApplyState(int graveId)
         {
-            var strikes = GetStrikes(graveId);
-            m_Graves[graveId].SetDigProgress(strikes / (float)m_StrikesToOpen);
-            DigProgressChanged?.Invoke(graveId, strikes);
+            var state = GetState(graveId);
+            var grave = m_Graves[graveId];
+            grave.SetDigProgress(state.Strikes / (float)m_StrikesToOpen);
+            grave.SetLoot(state.Loot, state.HasLoot);
+            GraveChanged?.Invoke(graveId);
         }
 
         // Placeholder until real audio: a low thud with a burst of grit, generated once.
@@ -329,15 +400,15 @@ namespace PottersField.Gameplay
             m_BuiltSeed = seed;
             if (IsServer)
             {
-                m_Strikes.Clear();
+                m_States.Clear();
                 for (var i = 0; i < m_Graves.Count; i++)
                 {
-                    m_Strikes.Add(0);
+                    m_States.Add(default);
                 }
             }
             for (var i = 0; i < m_Graves.Count; i++)
             {
-                ApplyProgress(i);
+                ApplyState(i);
             }
             Built?.Invoke();
         }

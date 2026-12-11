@@ -2,6 +2,12 @@
     <ui:Style src="GameOverlay.uss" />
     <ui:VisualElement name="game-overlay" class="game-overlay" picking-mode="Ignore">
         <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore" />
+        <ui:Label name="prompt" class="hud-prompt hidden" picking-mode="Ignore" />
+        <ui:VisualElement name="carried" class="hud-carried" picking-mode="Ignore">
+            <ui:Label text="CARRYING" class="hud-carried__title" picking-mode="Ignore" />
+            <ui:Label name="carried-valuables" class="hud-carried__line" picking-mode="Ignore" />
+            <ui:Label name="carried-bones" class="hud-carried__line" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement name="pause" class="pf-overlay hidden">
             <ui:VisualElement class="pf-dialog pause-dialog">
                 <ui:Label text="PAUSED" class="pf-dialog__title" />

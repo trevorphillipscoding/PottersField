@@ -531,6 +531,7 @@ GameObject:
   - component: {fileID: 6249166352044389210}
   - component: {fileID: 3076149296030322584}
   - component: {fileID: 2853493645280977100}
+  - component: {fileID: 6081364026852179141}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -708,3 +709,18 @@ MonoBehaviour:
     m_Bits: 4294967295
   m_ServerReach: 3.6
   m_MinStrikeInterval: 0.3
+  m_StrikeBurst: 2
+--- !u!114 &6081364026852179141
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8928364669390591680}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 27aa88a8e7ab8844fbfa5b5767d716e9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.PlayerLoot
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_ServerReach: 3.6

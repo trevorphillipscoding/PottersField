@@ -39,6 +39,9 @@ namespace PottersField.Gameplay
         private float m_StrikeCredit;
         private float m_CreditTime;
 
+        /// <summary>The grave whose plot the local player is aiming at, open or not, or null.</summary>
+        public Grave AimedGrave { get; private set; }
+
         /// <summary>The grave the local player is aiming at and could dig now, or null.</summary>
         public Grave Target { get; private set; }
 
@@ -74,6 +77,7 @@ namespace PottersField.Gameplay
         public override void OnNetworkDespawn()
         {
             Target = null;
+            AimedGrave = null;
         }
 
         private void Update()
@@ -96,6 +100,7 @@ namespace PottersField.Gameplay
         private void UpdateTarget()
         {
             Target = null;
+            AimedGrave = null;
             var field = Field;
             var eye = m_Player.CameraRoot;
             if (field == null || !field.IsBuilt || !m_Player.InputEnabled || eye == null)
@@ -120,9 +125,13 @@ namespace PottersField.Gameplay
                 return;
             }
             var grave = nearest.GetComponentInParent<Grave>();
-            if (grave != null && nearest.transform == grave.Plot && !field.IsOpen(grave.Id))
+            if (grave != null && nearest.transform == grave.Plot)
             {
-                Target = grave;
+                AimedGrave = grave;
+                if (!field.IsOpen(grave.Id))
+                {
+                    Target = grave;
+                }
             }
         }
 

@@ -28,6 +28,10 @@ namespace PottersField.Gameplay
         [SerializeField] private Color m_PitShallow = new(0.17f, 0.13f, 0.10f);
         [SerializeField] private Color m_PitDeep = new(0.02f, 0.015f, 0.01f);
 
+        [Header("Contents visuals (shown once open, until taken)")]
+        [SerializeField] private GameObject m_ValuablesVisual;
+        [SerializeField] private GameObject m_BonesVisual;
+
         private Vector3 m_MoundScale;
         private Vector3 m_PitScale;
         private Vector3 m_SpoilScale;
@@ -46,9 +50,16 @@ namespace PottersField.Gameplay
             if (m_Pit != null) m_PitScale = m_Pit.transform.localScale;
             if (m_Spoil != null) m_SpoilScale = m_Spoil.localScale;
             SetDigProgress(0f);
+            SetLoot(GraveLoot.Unknown, false);
         }
 
         internal void Init(int id) => Id = id;
+
+        internal void SetLoot(GraveLoot loot, bool present)
+        {
+            if (m_ValuablesVisual != null) m_ValuablesVisual.SetActive(present && loot == GraveLoot.Valuables);
+            if (m_BonesVisual != null) m_BonesVisual.SetActive(present && loot == GraveLoot.Bones);
+        }
 
         internal void SetDigProgress(float progress)
         {
