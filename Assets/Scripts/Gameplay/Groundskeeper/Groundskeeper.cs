@@ -21,6 +21,8 @@ namespace PottersField.Gameplay
     /// (any noise nearby, or wherever the noise meter passed its threshold), chases a player he sees, and
     /// catches them if he gets close: their carried loot drops where they stood and they wake in the shed.
     /// The shed is safe; he won't go in. Headstones block his view, and crouching shortens how far he sees.
+    /// By day he's slow and sleepy; by night (<see cref="DayNightCycle"/>) he moves faster, sees and hears much
+    /// further, and often patrols towards where a player is.
     /// </summary>
     [RequireComponent(typeof(NavMeshAgent))]
     [DisallowMultipleComponent]
@@ -33,6 +35,7 @@ namespace PottersField.Gameplay
         [SerializeField] private TeamBank m_SafeZone;
         [SerializeField] private PlayerSpawner m_Spawner;
         [SerializeField] private LootSack m_SackPrefab;
+        [SerializeField] private DayNightCycle m_DayNight;
 
         [Header("Body")]
         [Tooltip("Where he sees from.")]
@@ -74,6 +77,20 @@ namespace PottersField.Gameplay
         [Tooltip("Seconds a caught player is ignored afterwards.")]
         [SerializeField, Min(0f)] private float m_CatchGrace = 6f;
 
+        [Header("Night (the values above are his daytime ones)")]
+        [SerializeField, Min(0.1f)] private float m_NightPatrolSpeed = 2.4f;
+        [SerializeField, Min(0.1f)] private float m_NightInvestigateSpeed = 3.4f;
+        [Tooltip("Still below a sprint (5.5), so running away works, just not by much.")]
+        [SerializeField, Min(0.1f)] private float m_NightChaseSpeed = 4.9f;
+        [SerializeField, Min(0f)] private float m_NightSightDistance = 18f;
+        [SerializeField, Min(0f)] private float m_NightHearRadius = 22f;
+        [Tooltip("Noise meter hearing at night: every noise counts this many times over.")]
+        [SerializeField, Min(0f)] private float m_NightHearing = 1.8f;
+        [Tooltip("Chance a night patrol point is picked near a player rather than anywhere.")]
+        [SerializeField, Range(0f, 1f)] private float m_NightHuntChance = 0.6f;
+        [Tooltip("How far from the player those hunting patrol points can be.")]
+        [SerializeField, Min(0f)] private float m_HuntSpread = 7f;
+
         private readonly NetworkVariable<GroundskeeperState> m_State = new(GroundskeeperState.Waiting);
 
         private NavMeshAgent m_Agent;
@@ -89,6 +106,15 @@ namespace PottersField.Gameplay
         private float m_NextPerception;
 
         public GroundskeeperState State => m_State.Value;
+
+        /// <summary>Whether he's on his night behaviour.</summary>
+        public bool IsNight => m_DayNight != null && m_DayNight.IsNight;
+
+        private float PatrolSpeed => IsNight ? m_NightPatrolSpeed : m_PatrolSpeed;
+        private float InvestigateSpeed => IsNight ? m_NightInvestigateSpeed : m_InvestigateSpeed;
+        private float ChaseSpeed => IsNight ? m_NightChaseSpeed : m_ChaseSpeed;
+        private float SightDistance => IsNight ? m_NightSightDistance : m_SightDistance;
+        private float HearRadius => IsNight ? m_NightHearRadius : m_HearRadius;
 
         /// <summary>Host only: who he's chasing, or null.</summary>
         public PlayerController Target => m_Target;
@@ -112,6 +138,30 @@ namespace PottersField.Gameplay
                 m_Noise.Heard += OnHeard;
                 m_Noise.ThresholdReached += OnThresholdReached;
             }
+            if (IsServer && m_DayNight != null)
+            {
+                m_DayNight.NightChanged += OnNightChanged;
+                OnNightChanged(m_DayNight.IsNight);
+            }
+        }
+
+        // Host only: hearing and pace follow the time of day at once, mid-patrol or mid-chase.
+        private void OnNightChanged(bool night)
+        {
+            if (m_Noise != null)
+            {
+                m_Noise.HearingMultiplier = night ? m_NightHearing : 1f;
+            }
+            if (!m_Agent.enabled)
+            {
+                return;
+            }
+            m_Agent.speed = m_State.Value switch
+            {
+                GroundskeeperState.Chase => ChaseSpeed,
+                GroundskeeperState.Investigate => InvestigateSpeed,
+                _ => PatrolSpeed,
+            };
         }
 
         public override void OnNetworkDespawn()
@@ -121,6 +171,10 @@ namespace PottersField.Gameplay
             {
                 m_Noise.Heard -= OnHeard;
                 m_Noise.ThresholdReached -= OnThresholdReached;
+            }
+            if (m_DayNight != null)
+            {
+                m_DayNight.NightChanged -= OnNightChanged;
             }
             m_Agent.enabled = false;
         }
@@ -204,7 +258,7 @@ namespace PottersField.Gameplay
         {
             m_Target = null;
             m_Agent.isStopped = false;
-            m_Agent.speed = m_PatrolSpeed;
+            m_Agent.speed = PatrolSpeed;
             SetState(GroundskeeperState.Patrol);
             m_StateTimer = 0f;
             GoToRandomPatrolPoint();
@@ -229,17 +283,44 @@ namespace PottersField.Gameplay
 
         private void GoToRandomPatrolPoint()
         {
+            // At night he hunts: often heads for somewhere near a player, without knowing exactly where.
+            var hunted = IsNight && UnityEngine.Random.value < m_NightHuntChance ? PickHuntedPlayer() : null;
             for (var i = 0; i < 12; i++)
             {
                 var min = m_PatrolArea.min;
                 var max = m_PatrolArea.max;
                 var probe = new Vector3(UnityEngine.Random.Range(min.x, max.x), 0f, UnityEngine.Random.Range(min.z, max.z));
+                if (hunted != null)
+                {
+                    var near = UnityEngine.Random.insideUnitCircle * m_HuntSpread;
+                    probe = new Vector3(hunted.transform.position.x + near.x, 0f, hunted.transform.position.z + near.y);
+                }
                 if (TryReach(probe, out var point))
                 {
                     m_Agent.SetDestination(point);
                     return;
                 }
             }
+        }
+
+        private PlayerController PickHuntedPlayer()
+        {
+            PlayerController pick = null;
+            var seen = 0;
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                if (client.PlayerObject == null || !client.PlayerObject.TryGetComponent<PlayerController>(out var player) || IsSafe(player))
+                {
+                    continue;
+                }
+                // Reservoir pick: each player outside the shed equally likely.
+                seen++;
+                if (UnityEngine.Random.Range(0, seen) == 0)
+                {
+                    pick = player;
+                }
+            }
+            return pick;
         }
 
         /// <summary>A reachable point on the ground near <paramref name="probe"/> (not on a roof or a counter).</summary>
@@ -265,7 +346,7 @@ namespace PottersField.Gameplay
             {
                 return;
             }
-            if (FlatDistance(transform.position, position) <= m_HearRadius)
+            if (FlatDistance(transform.position, position) <= HearRadius)
             {
                 StartInvestigate(position);
             }
@@ -290,7 +371,7 @@ namespace PottersField.Gameplay
             m_InvestigatePosition = point;
             m_LookingAround = false;
             m_Agent.isStopped = false;
-            m_Agent.speed = m_InvestigateSpeed;
+            m_Agent.speed = InvestigateSpeed;
             m_Agent.SetDestination(point);
             SetState(GroundskeeperState.Investigate);
         }
@@ -329,7 +410,7 @@ namespace PottersField.Gameplay
             {
                 m_Target = seen;
                 m_Agent.isStopped = false;
-                m_Agent.speed = m_ChaseSpeed;
+                m_Agent.speed = ChaseSpeed;
                 SetState(GroundskeeperState.Chase);
             }
         }
@@ -409,7 +490,7 @@ namespace PottersField.Gameplay
                     continue;
                 }
                 var distance = FlatDistance(transform.position, player.transform.position);
-                var range = player.IsCrouching ? m_SightDistance * m_CrouchSightFactor : m_SightDistance;
+                var range = player.IsCrouching ? SightDistance * m_CrouchSightFactor : SightDistance;
                 var visible = distance <= m_SenseRadius ? CanSee(player, m_SenseRadius, 360f) : CanSee(player, range, m_FieldOfView);
                 if (visible && distance < bestDistance)
                 {

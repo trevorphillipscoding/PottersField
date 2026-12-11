@@ -51,6 +51,13 @@ namespace PottersField.UI
         private VisualElement m_Caught;
         private Label m_CaughtText;
         private float m_CaughtFadeAt = -1f;
+        private DayNightCycle m_DayNight;
+        private VisualElement m_Banner;
+        private Label m_BannerTitle;
+        private Label m_BannerText;
+        private float m_BannerHideAt = -1f;
+        private Label m_TimeText;
+        private Button m_ToggleNight;
         private Interactor m_Interactor;
         private GraveField m_Field;
         private Digger m_Digger;
@@ -82,6 +89,53 @@ namespace PottersField.UI
             PlayerCatch.LocalCaught -= OnLocalCaught;
         }
 
+        private void OnNightChanged(bool night)
+        {
+            if (m_Banner == null)
+            {
+                return;
+            }
+            m_BannerTitle.text = night ? "NIGHT FALLS" : "DAWN";
+            m_BannerText.text = night ? "He hunts by night. He hears everything." : "He slows down by day.";
+            m_Banner.EnableInClassList("hud-banner--night", night);
+            m_Banner.AddToClassList("hud-banner--shown");
+            m_BannerHideAt = Time.unscaledTime + 4f;
+            if (IsPaused)
+            {
+                RefreshTime();
+            }
+        }
+
+        private void OnToggleNight()
+        {
+            if (m_DayNight != null && m_DayNight.IsServer)
+            {
+                m_DayNight.ServerSetNight(!m_DayNight.IsNight);
+            }
+        }
+
+        private void RefreshTime()
+        {
+            var cycle = m_DayNight != null && m_DayNight.IsSpawned ? m_DayNight : null;
+            m_TimeText.EnableInClassList("hidden", cycle == null);
+            m_ToggleNight.EnableInClassList("hidden", cycle == null || !cycle.IsServer);
+            if (cycle == null)
+            {
+                return;
+            }
+            var left = Mathf.CeilToInt(cycle.SecondsLeft);
+            var text = cycle.IsNight ? "Night" : "Day";
+            if (cycle.AutoCycle)
+            {
+                text += $"  ·  {(cycle.IsNight ? "dawn" : "nightfall")} in {left / 60}:{left % 60:00}";
+            }
+            if (m_TimeText.text != text)
+            {
+                m_TimeText.text = text;
+            }
+            m_ToggleNight.text = cycle.IsNight ? "Make it day" : "Make it night";
+        }
+
         private void OnLocalCaught(int droppedValuables, int droppedBones)
         {
             if (m_Caught == null)
@@ -98,6 +152,10 @@ namespace PottersField.UI
         private void OnDestroy()
         {
             m_Panel.UnregisterUIReloadCallback(OnUIReload);
+            if (m_DayNight != null)
+            {
+                m_DayNight.NightChanged -= OnNightChanged;
+            }
         }
 
         private void OnUIReload(PanelRenderer panel, VisualElement root, int version)
@@ -122,6 +180,12 @@ namespace PottersField.UI
             m_Bank = root.Q("bank");
             m_BankTotals = root.Q<Label>("bank-totals");
             m_BankShovel = root.Q<Label>("bank-shovel");
+            m_Banner = root.Q("daynight-banner");
+            m_BannerTitle = root.Q<Label>("daynight-title");
+            m_BannerText = root.Q<Label>("daynight-text");
+            m_TimeText = root.Q<Label>("time-text");
+            m_ToggleNight = root.Q<Button>("toggle-night");
+            m_ToggleNight.clicked += OnToggleNight;
             m_Caught = root.Q("caught");
             m_CaughtText = root.Q<Label>("caught-text");
             m_Noise = root.Q("noise");
@@ -137,6 +201,23 @@ namespace PottersField.UI
 
         private void Update()
         {
+            if (m_DayNight == null)
+            {
+                m_DayNight = FindAnyObjectByType<DayNightCycle>();
+                if (m_DayNight != null)
+                {
+                    m_DayNight.NightChanged += OnNightChanged;
+                }
+            }
+            if (m_BannerHideAt >= 0f && Time.unscaledTime >= m_BannerHideAt && m_Banner != null)
+            {
+                m_BannerHideAt = -1f;
+                m_Banner.RemoveFromClassList("hud-banner--shown");
+            }
+            if (IsPaused && m_TimeText != null)
+            {
+                RefreshTime();
+            }
             if (m_CaughtFadeAt >= 0f && Time.unscaledTime >= m_CaughtFadeAt && m_Caught != null)
             {
                 m_CaughtFadeAt = -1f;
@@ -303,6 +384,7 @@ namespace PottersField.UI
             m_Invite.EnableInClassList("hidden", session == null || !session.CanInviteFriends);
             m_Leave.text = hosting ? "End game for everyone" : "Leave game";
             RefreshPlayers();
+            RefreshTime();
             m_Resume.Focus();
         }
 

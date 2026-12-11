@@ -20,6 +20,10 @@
             <ui:Label name="carried-valuables" class="hud-carried__line" picking-mode="Ignore" />
             <ui:Label name="carried-bones" class="hud-carried__line" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:VisualElement name="daynight-banner" class="hud-banner" picking-mode="Ignore">
+            <ui:Label name="daynight-title" class="hud-banner__title" picking-mode="Ignore" />
+            <ui:Label name="daynight-text" class="hud-banner__text" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement name="caught" class="hud-caught" picking-mode="Ignore">
             <ui:Label text="HE CAUGHT YOU" class="hud-caught__title" picking-mode="Ignore" />
             <ui:Label name="caught-text" class="hud-caught__text" picking-mode="Ignore" />
@@ -30,6 +34,8 @@
                 <ui:Label name="session-text" class="pf-dialog__text" />
                 <ui:Label name="players-text" class="pf-dialog__text pf-dialog__text--dim" />
                 <ui:Button name="resume" text="Resume" class="pf-button pf-button--primary" />
+                <ui:Label name="time-text" class="pf-dialog__text pf-dialog__text--dim" />
+                <ui:Button name="toggle-night" text="Make it night" class="pf-button" />
                 <ui:Button name="invite" text="Invite friends" class="pf-button" />
                 <ui:Button name="leave" text="Leave game" class="pf-button pf-button--danger" />
                 <ui:Label text="The game keeps running while this is open." class="pf-note" />

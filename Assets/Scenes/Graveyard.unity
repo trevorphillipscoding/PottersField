@@ -668,6 +668,7 @@ MonoBehaviour:
   m_SafeZone: {fileID: 957327679}
   m_Spawner: {fileID: 1296400099}
   m_SackPrefab: {fileID: 3355526580600972471, guid: 284467169d299624bac87c8a4dde5b55, type: 3}
+  m_DayNight: {fileID: 887066902}
   m_Eye: {fileID: 1865231516}
   m_Lantern: {fileID: 1247275431}
   m_CalmLight: {r: 1, g: 0.78, b: 0.45, a: 1}
@@ -691,6 +692,14 @@ MonoBehaviour:
   m_CatchDistance: 1.3
   m_CatchPause: 3
   m_CatchGrace: 6
+  m_NightPatrolSpeed: 2.4
+  m_NightInvestigateSpeed: 3.4
+  m_NightChaseSpeed: 4.9
+  m_NightSightDistance: 18
+  m_NightHearRadius: 22
+  m_NightHearing: 1.8
+  m_NightHuntChance: 0.6
+  m_HuntSpread: 7
 --- !u!136 &318352390
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -1730,6 +1739,114 @@ Transform:
   m_Children: []
   m_Father: {fileID: 119002832}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &887066898
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 887066900}
+  - component: {fileID: 887066899}
+  - component: {fileID: 887066902}
+  - component: {fileID: 887066901}
+  m_Layer: 0
+  m_Name: DayNight
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &887066899
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 887066898}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 3886841652
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  GhostObject: {fileID: 0}
+  HasGhost: 0
+  HadBridge: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+  NetworkObjectBridge: {fileID: 0}
+--- !u!4 &887066900
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 887066898}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &887066901
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 887066898}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22232f612cfcd2f41a0cc2193b6dbcbf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.DayNightLighting
+  m_Cycle: {fileID: 887066902}
+  m_Sun: {fileID: 410087040}
+  m_MoonIntensity: 0.3
+  m_MoonColor: {r: 0.62, g: 0.72, b: 1, a: 1}
+  m_MoonTemperature: 11000
+  m_MoonRotation: {x: 38, y: 300, z: 0}
+  m_NightAmbientIntensity: 0.12
+  m_NightReflectionIntensity: 0.15
+  m_NightSkyExposure: 0.04
+  m_NightSkyTint: {r: 0.2, g: 0.25, b: 0.4, a: 1}
+  m_NightFogColor: {r: 0.025, g: 0.03, b: 0.045, a: 1}
+  m_NightFogDensity: 0.055
+  m_UpdateStep: 0.01
+--- !u!114 &887066902
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 887066898}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 438ad4a473be75e4b81336dd5c47a46b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.DayNightCycle
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_DayLength: 300
+  m_NightLength: 240
+  m_AutoCycle: 1
+  m_StartAtNight: 0
+  m_TransitionTime: 8
 --- !u!1 &895579414
 GameObject:
   m_ObjectHideFlags: 0
@@ -6900,3 +7017,4 @@ SceneRoots:
   - {fileID: 1409079282}
   - {fileID: 1285593479}
   - {fileID: 318352388}
+  - {fileID: 887066900}
