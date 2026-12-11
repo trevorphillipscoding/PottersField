@@ -43,6 +43,11 @@ namespace PottersField.UI
         private Label m_BankTotals;
         private Label m_BankShovel;
         private TeamBank m_TeamBank;
+        private NoiseMeter m_NoiseMeter;
+        private VisualElement m_Noise;
+        private VisualElement m_NoiseFill;
+        private VisualElement m_NoiseThreshold;
+        private float m_ShownNoise = -1f;
         private Interactor m_Interactor;
         private GraveField m_Field;
         private Digger m_Digger;
@@ -99,6 +104,9 @@ namespace PottersField.UI
             m_Bank = root.Q("bank");
             m_BankTotals = root.Q<Label>("bank-totals");
             m_BankShovel = root.Q<Label>("bank-shovel");
+            m_Noise = root.Q("noise");
+            m_NoiseFill = root.Q("noise-fill");
+            m_NoiseThreshold = root.Q("noise-threshold");
 
             m_Resume.clicked += Resume;
             m_Invite.clicked += OnInvite;
@@ -125,6 +133,10 @@ namespace PottersField.UI
             {
                 m_TeamBank = FindAnyObjectByType<TeamBank>();
             }
+            if (m_NoiseMeter == null)
+            {
+                m_NoiseMeter = FindAnyObjectByType<NoiseMeter>();
+            }
             if (m_Field == null)
             {
                 m_Field = FindAnyObjectByType<GraveField>();
@@ -134,6 +146,7 @@ namespace PottersField.UI
                 RefreshAim(player != null);
                 RefreshCarried(player != null);
                 RefreshBank(player);
+                RefreshNoise(player != null);
             }
             if (IsPaused)
             {
@@ -180,6 +193,25 @@ namespace PottersField.UI
             {
                 m_Prompt.text = prompt;
             }
+        }
+
+        private void RefreshNoise(bool hasPlayer)
+        {
+            var meter = hasPlayer && m_NoiseMeter != null && m_NoiseMeter.IsSpawned ? m_NoiseMeter : null;
+            m_Noise.EnableInClassList("hidden", meter == null);
+            if (meter == null)
+            {
+                return;
+            }
+            var level = Mathf.Round(meter.Level);
+            if (!Mathf.Approximately(level, m_ShownNoise))
+            {
+                m_ShownNoise = level;
+                m_NoiseFill.style.width = Length.Percent(level / NoiseMeter.Max * 100f);
+                m_NoiseThreshold.style.left = Length.Percent(meter.Threshold / NoiseMeter.Max * 100f);
+            }
+            m_Noise.EnableInClassList("hud-noise--loud", level >= meter.Threshold * 0.6f);
+            m_Noise.EnableInClassList("hud-noise--alarm", meter.OverThreshold);
         }
 
         private void RefreshBank(PlayerController player)

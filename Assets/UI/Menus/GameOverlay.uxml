@@ -8,6 +8,13 @@
             <ui:Label name="bank-totals" class="hud-bank__totals" picking-mode="Ignore" />
             <ui:Label name="bank-shovel" class="hud-bank__note" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:VisualElement name="noise" class="hud-noise hidden" picking-mode="Ignore">
+            <ui:Label text="NOISE" class="hud-noise__title" picking-mode="Ignore" />
+            <ui:VisualElement class="hud-noise__track" picking-mode="Ignore">
+                <ui:VisualElement name="noise-fill" class="hud-noise__fill" picking-mode="Ignore" />
+                <ui:VisualElement name="noise-threshold" class="hud-noise__threshold" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement name="carried" class="hud-carried" picking-mode="Ignore">
             <ui:Label text="CARRYING" class="hud-carried__title" picking-mode="Ignore" />
             <ui:Label name="carried-valuables" class="hud-carried__line" picking-mode="Ignore" />
