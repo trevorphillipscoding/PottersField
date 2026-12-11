@@ -1,0 +1,34 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="MainMenu.uss" />
+    <ui:VisualElement name="main-menu" class="main-menu">
+        <ui:VisualElement class="main-menu__column">
+            <ui:Label text="POTTER'S FIELD" class="title" />
+            <ui:VisualElement class="title-rule" />
+            <ui:Label text="Dig for the grave you share. Don't let him hear you." class="subtitle" />
+            <ui:VisualElement class="menu-block">
+            <ui:Label text="STEAM" class="section-label" />
+            <ui:Button name="host-steam" text="Host on Steam" class="pf-button pf-button--primary" />
+            <ui:Label name="host-steam-note" text="Friends join from your invite in the Steam overlay." class="pf-note" />
+            <ui:Label text="LOCAL NETWORK" class="section-label" />
+            <ui:Button name="host-lan" text="Host on this network" class="pf-button" />
+            <ui:VisualElement class="join-row">
+                <ui:TextField name="address" label="HOST ADDRESS" value="127.0.0.1" max-length="15" class="pf-field" />
+                <ui:Button name="join-lan" text="Join" class="pf-button pf-button--compact" />
+            </ui:VisualElement>
+            <ui:Label name="error" class="pf-error hidden" />
+            <ui:Button name="quit" text="Quit" class="pf-button pf-button--quiet" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="footer" picking-mode="Ignore">
+            <ui:Label name="steam-status" class="footer__text footer__text--status" />
+            <ui:Label name="version" class="footer__text" />
+        </ui:VisualElement>
+        <ui:VisualElement name="connecting" class="pf-overlay hidden">
+            <ui:VisualElement class="pf-dialog">
+                <ui:Label text="JOINING" class="pf-dialog__title" />
+                <ui:Label name="connecting-text" class="pf-dialog__text pf-dialog__text--dim" />
+                <ui:Button name="cancel" text="Cancel" class="pf-button pf-button--compact" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

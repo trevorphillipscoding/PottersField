@@ -1,0 +1,221 @@
+/* Potter's Field: shared tokens and controls. Direction: a PS1-era horror menu, bone-white type on
+   near-black fog, square chunky panels, one lantern-amber accent. Change the look here. */
+
+:root {
+    --pf-bg: #0A0B0C;
+    --pf-panel: rgba(16, 18, 19, 0.94);
+    --pf-panel-raised: #1C1F20;
+    --pf-edge: #34383A;
+    --pf-edge-dark: #050606;
+    --pf-scrim: rgba(4, 5, 5, 0.72);
+
+    --pf-text: #E4DCCB;
+    --pf-text-dim: #A39C8D;
+    --pf-text-faint: #6E6A61;
+
+    --pf-accent: #C99A3E;
+    --pf-accent-bright: #E8B85A;
+    --pf-accent-ink: #15110A;
+    --pf-danger: #B4553F;
+    --pf-danger-bright: #D2684F;
+
+    --pf-fs-caption: 14px;
+    --pf-fs-body: 18px;
+    --pf-fs-label: 22px;
+    --pf-fs-heading: 34px;
+    --pf-fs-display: 84px;
+
+    --pf-space-1: 4px;
+    --pf-space-2: 8px;
+    --pf-space-3: 12px;
+    --pf-space-4: 16px;
+    --pf-space-5: 24px;
+    --pf-space-6: 32px;
+    --pf-space-7: 48px;
+
+    --pf-radius: 2px;
+    --pf-button-height: 52px;
+}
+
+.hidden {
+    display: none;
+}
+
+/* ---------- Buttons ---------- */
+
+.pf-button {
+    height: var(--pf-button-height);
+    margin: 0 0 var(--pf-space-2) 0;
+    padding: 0 var(--pf-space-5);
+    background-color: var(--pf-panel-raised);
+    border-width: 1px 1px 3px 4px;
+    border-color: var(--pf-edge) var(--pf-edge) var(--pf-edge-dark) var(--pf-edge);
+    border-radius: var(--pf-radius);
+    color: var(--pf-text);
+    font-size: var(--pf-fs-label);
+    -unity-text-align: middle-left;
+    -unity-font-style: bold;
+    letter-spacing: 1px;
+    transition-property: background-color, border-color, color, translate;
+    transition-duration: 120ms, 120ms, 120ms, 120ms;
+    transition-timing-function: ease-out;
+}
+
+.pf-button:hover,
+.pf-button:focus {
+    background-color: #26292A;
+    border-left-color: var(--pf-accent);
+    color: #FFF6E4;
+    translate: 4px 0;
+}
+
+.pf-button:active {
+    background-color: #121415;
+    border-bottom-width: 1px;
+    translate: 4px 2px;
+}
+
+.pf-button:disabled {
+    background-color: #131515;
+    border-left-color: var(--pf-edge);
+    color: var(--pf-text-faint);
+    translate: 0 0;
+}
+
+.pf-button--primary {
+    background-color: var(--pf-accent);
+    border-color: var(--pf-accent-bright) var(--pf-accent-bright) #6E521C var(--pf-accent-bright);
+    color: var(--pf-accent-ink);
+}
+
+.pf-button--primary:hover,
+.pf-button--primary:focus {
+    background-color: var(--pf-accent-bright);
+    border-left-color: #FFF0CC;
+    color: var(--pf-accent-ink);
+}
+
+.pf-button--primary:active {
+    background-color: #A87F2F;
+}
+
+.pf-button--primary:disabled {
+    background-color: #2A2619;
+    border-color: #3A3420;
+    color: #6E6650;
+}
+
+.pf-button--danger:hover,
+.pf-button--danger:focus {
+    border-left-color: var(--pf-danger-bright);
+    color: #FFD9CF;
+}
+
+.pf-button--quiet {
+    background-color: rgba(0, 0, 0, 0);
+    border-color: rgba(0, 0, 0, 0);
+    color: var(--pf-text-dim);
+}
+
+.pf-button--compact {
+    height: 44px;
+    margin: 0;
+    padding: 0 var(--pf-space-5);
+    font-size: var(--pf-fs-body);
+    -unity-text-align: middle-center;
+}
+
+/* ---------- Text field ---------- */
+
+.pf-field {
+    margin: 0;
+    flex-grow: 1;
+    flex-direction: column;
+}
+
+.pf-field > .unity-label {
+    margin: 0 0 var(--pf-space-1) 0;
+    padding: 0;
+    min-width: 0;
+    color: var(--pf-text-dim);
+    font-size: var(--pf-fs-caption);
+    letter-spacing: 2px;
+}
+
+.pf-field > .unity-base-field__input {
+    height: 44px;
+    margin: 0;
+    padding: 0 var(--pf-space-3);
+    background-color: #070808;
+    border-width: 1px;
+    border-color: var(--pf-edge);
+    border-radius: var(--pf-radius);
+    color: var(--pf-text);
+    font-size: var(--pf-fs-body);
+}
+
+.pf-field:focus > .unity-base-field__input {
+    border-color: var(--pf-accent);
+}
+
+/* ---------- Text ---------- */
+
+.pf-note {
+    margin: 0 0 var(--pf-space-4) var(--pf-space-1);
+    color: var(--pf-text-faint);
+    font-size: var(--pf-fs-caption);
+    white-space: normal;
+}
+
+.pf-error {
+    margin-top: var(--pf-space-4);
+    padding: var(--pf-space-3) var(--pf-space-4);
+    background-color: rgba(180, 85, 63, 0.14);
+    border-left-width: 4px;
+    border-left-color: var(--pf-danger);
+    color: #F0C2B5;
+    font-size: var(--pf-fs-body);
+    white-space: normal;
+}
+
+/* ---------- Modal ---------- */
+
+.pf-overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--pf-scrim);
+}
+
+.pf-dialog {
+    width: 560px;
+    padding: var(--pf-space-6);
+    background-color: var(--pf-panel);
+    border-width: 1px 1px 4px 1px;
+    border-color: var(--pf-edge) var(--pf-edge) var(--pf-edge-dark) var(--pf-edge);
+    border-radius: var(--pf-radius);
+}
+
+.pf-dialog__title {
+    margin: 0 0 var(--pf-space-4) 0;
+    color: var(--pf-text);
+    font-size: var(--pf-fs-heading);
+    -unity-font-style: bold;
+    letter-spacing: 4px;
+}
+
+.pf-dialog__text {
+    margin: 0 0 var(--pf-space-2) 0;
+    color: var(--pf-text);
+    font-size: var(--pf-fs-body);
+    white-space: normal;
+}
+
+.pf-dialog__text--dim {
+    margin-bottom: var(--pf-space-5);
+    color: var(--pf-text-dim);
+}

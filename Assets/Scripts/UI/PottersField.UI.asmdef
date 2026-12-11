@@ -1,0 +1,19 @@
+{
+    "name": "PottersField.UI",
+    "rootNamespace": "PottersField.UI",
+    "references": [
+        "Unity.Netcode.Runtime",
+        "Unity.InputSystem",
+        "PottersField.Networking",
+        "PottersField.Gameplay"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

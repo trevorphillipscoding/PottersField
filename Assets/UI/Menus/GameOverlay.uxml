@@ -1,0 +1,17 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="GameOverlay.uss" />
+    <ui:VisualElement name="game-overlay" class="game-overlay" picking-mode="Ignore">
+        <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore" />
+        <ui:VisualElement name="pause" class="pf-overlay hidden">
+            <ui:VisualElement class="pf-dialog pause-dialog">
+                <ui:Label text="PAUSED" class="pf-dialog__title" />
+                <ui:Label name="session-text" class="pf-dialog__text" />
+                <ui:Label name="players-text" class="pf-dialog__text pf-dialog__text--dim" />
+                <ui:Button name="resume" text="Resume" class="pf-button pf-button--primary" />
+                <ui:Button name="invite" text="Invite friends" class="pf-button" />
+                <ui:Button name="leave" text="Leave game" class="pf-button pf-button--danger" />
+                <ui:Label text="The game keeps running while this is open." class="pf-note" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,0 +1,24 @@
+.game-overlay {
+    flex-grow: 1;
+}
+
+.crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    background-color: rgba(228, 220, 203, 0.8);
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0.6);
+}
+
+.pause-dialog > .pf-button {
+    margin-bottom: var(--pf-space-2);
+}
+
+.pause-dialog > .pf-note {
+    margin-top: var(--pf-space-3);
+    margin-bottom: 0;
+}

@@ -1,0 +1,204 @@
+# Potter's Field — Design Document (v1, locked 2026-12-10)
+
+## 1. Overview
+- **Genre:** Co-op horror chore / incremental game
+- **Players:** 1–4 (solo fully supported)
+- **Perspective:** First-person 3D
+- **Visual style:** Low-poly PS1-era horror (grain, fog, chunky models, vertex wobble)
+- **Engine:** Unity 6.7 LTS (C#, URP) — see §15 for the verified tech stack
+- **Platform / release:** Paid Steam release, PC only
+- **Target length:** 3–5 hours per playthrough
+- **Assets:** Unity Asset Store packs only (models, textures, audio). **No AI-generated assets.**
+- **Build approach:** Claude (via Claude Code + Unity plugin + Unity CLI) writes most code, systems, and scene setup. See §16.
+
+## 2. Premise & story
+- The players died together and were buried in **one shared unmarked grave** somewhere in a vast paupers' cemetery. They're searching for it, not remembering how they died.
+- **No dialogue, cutscenes, or voiced characters.** All story is delivered as **slow typewriter subtitles** at the bottom of the screen.
+- Memories reveal different angles of the same night, piecing together what happened. Memory subtitles show for all players at once.
+- **Ending:** Finding and opening the shared grave triggers the final revelation (how the group died; the Groundskeeper buried them). Players lie down and rest. Credits.
+
+## 3. World
+- **Procedurally generated, bounded.** New seed, layout, and shared-grave location every run.
+- Large but finite map with a natural edge (fence line, cliffs, dense treeline). Not endless.
+- **All districts open from the start.** No locked/unlockable areas (locks would imply where the grave is).
+- **Districts** mixed throughout the map:
+
+| District | Feel | Loot | Visibility |
+|---|---|---|---|
+| Pauper woods | Graves swallowed by dense forest | Many bones, cheap valuables | Terrible — he could be anywhere |
+| Rich row | Tall obelisks, mausoleums, angel statues | Best valuables | Stone maze |
+| Mass trenches | Open, churned ground | Fast digging, mixed loot | Wide open — nowhere to hide |
+
+- **Landmarks** (weeping angel, birch grove, chapel ruin, etc.) are generated so memory clues can reference them.
+- **Shed:** home base and safe zone. Holds the fence, the bank, the shed map, and the cot (spawn).
+- **Other safe zones:** a few (e.g. chapel, crypt) the Groundskeeper cannot enter.
+
+## 4. Core loop
+Leave the shed → dig graves → collect valuables / bones / occasional memory item → manage noise and watch for the Groundskeeper → return to the shed and bank loot → buy upgrades, read the updated shed map → repeat faster and smarter until the shared grave is found.
+
+## 5. Digging
+- **Click per strike:** each click is a swing with a thunk, dirt spray, and a visible step deeper. Base grave ≈ 10 strikes (tunable).
+- **Every strike makes noise** (see §8).
+- **Upgrade ladder:**
+  1. Better shovels (fewer strikes)
+  2. **Hold-to-dig** (early upgrade; auto-swing)
+  3. Pickaxe / spade tiers
+  4. **Multi-grave tools** — backhoe etc. opens several graves at once (very loud)
+  5. **Radar** — marks graves as empty without digging
+  6. **Dead diggers** (late game, from the altar) — raised corpses that dig nearby graves on their own; they make noise
+- Grave contents randomized per run: empty, valuables, bones, memory item, grave event, or the shared grave.
+
+## 6. Economy
+
+| Resource | Source | Spent at | Buys |
+|---|---|---|---|
+| **Valuables** (rings, teeth, coins, trinkets) | Most graves | **The fence** (shed) | Normal tools: shovels, lantern, wheelbarrow, metal detector, radar, backhoe, radios |
+| **Bones** | Most graves, esp. pauper woods | **The altar** | Occult powers: sense Groundskeeper, slow him, ward a dig spot, glimpse clues, rare stun, dead diggers |
+| **Memory items** (photo scrap, watch, letter) | Rare graves | Automatic | Story subtitle + shed map update |
+
+- **Carrying vs. banking:** carried loot is yours and is lost if caught. Banked at the shed → **shared team pool**.
+- **Upgrades apply to the whole team.**
+- Fence and altar have no dialogue: drop items, goods appear.
+
+## 7. Clue system
+- A memory item triggers:
+  1. A typewriter memory subtitle for all players (e.g. *"I remember stone angels… and the smell of pine."*)
+  2. **A shed map update** — shades out regions the grave can't be in.
+- Hints point to district types, landmarks, and directions.
+- Each clue **escalates the Groundskeeper** (§8).
+
+## 8. The Groundskeeper
+- **Only ever one.** Iconic, never beatable — only delayed.
+- **Noise meter:** shovel strikes, tools, dead diggers, grave events, and **player voice chat** all add noise. Past a threshold he comes to investigate.
+- **Day / night:** by day he's slow and sleepy, but noise still draws him. By night he actively hunts with much sharper hearing.
+- **Co-op behavior:** prefers **isolated players**; **fakes noises** (shovel strikes, a teammate's footsteps) to split the group; stats scale with player count.
+- **Escalation by clues:** each memory recovered → better hearing, more daytime activity, new behaviors (checks open graves, fakes noises more often). The closer you get to the truth, the harder he fights.
+
+### Evading him
+- **Hide:** lantern off, crouch behind headstones, lie in an open grave you dug.
+- **Run:** reach a safe zone.
+- **Stun:** rare, expensive bone power that buys time.
+
+### Getting caught
+- **Co-op:** drop carried loot; he **buries you alive** in a fresh grave nearby. Teammates have a limited time to find and dig you out. If they fail, you're out until dawn (spectating / drifting as a ghost) and respawn at the shed. If everyone is caught, the night ends early.
+- **Solo:** lose carried loot, wake at the shed at dawn.
+- **Always kept:** tools, upgrades, banked loot, clues.
+
+## 9. Other scares
+- **Atmosphere:** sounds, figures in the fog, things moving that shouldn't.
+- **Rare grave events** (short, scripted — never a second hunter):
+  - A corpse grabs you (quick struggle)
+  - Grave already empty, dug from below
+  - Crow swarm erupts — big noise, draws him in
+
+## 10. Co-op & networking
+- **Netcode:** Unity Netcode for GameObjects **3.x** (NGO), host-based P2P.
+- **Transport / lobbies:** Steam Networking Sockets (P2P over Valve's relay network) through Unity's **Steamworks API** package, carried by our own NGO transport, `SteamTransport` (`Assets/Scripts/Networking`). Steam lobbies and invites through the same package. Unity Transport (UDP) for local testing.
+- **Voice:** proximity voice via **Dissonance** (+ its free NGO integration), muffled by distance and obstacles. Voice feeds the noise meter. Fallback: Vivox (netcode-independent, free to 5,000 PCU).
+- **Radios:** fence upgrade for long-range talk; crackle loudly (adds noise).
+- **Sessions:** host owns the world. Drop-in / drop-out allowed; new players join at the next dawn.
+
+## 11. Saving
+- **Autosave at dawn**, one run per save slot. Host owns the save.
+- Quitting mid-night resumes from the last dawn; that night's haul is lost.
+- **Saved data:** seed, dug graves, banked pool, upgrades, clues and map state, escalation level, day count.
+- **Steam Cloud (Auto-Cloud):** save slots and settings sync across the player's PCs. Configured in Steamworks, pointed at `Application.persistentDataPath`. One small file per save — well under quota, rare conflicts.
+- In co-op only the **host** stores the run, so that's what syncs. Clients sync only their own settings (keybinds, audio, voice).
+
+- Saves are plain files written via `Application.persistentDataPath`, so Auto-Cloud works with no extra code. (Unity's Platform Toolkit for Steam is an optional alternative if code-driven cloud saves are ever needed.)
+
+## 12. Presentation
+- PS1 rendering shader (vertex snapping, affine textures, low resolution, dithering), heavy fog, film grain.
+- Minimal HUD: noise meter, carried loot, subtitles.
+- All in-game text is UI, item names, and typewriter subtitles.
+
+## 13. Out of scope (v1)
+- Spoken or written character dialogue; cutscenes
+- A second roaming enemy type
+- Endless / infinite maps; locked or unlockable districts
+- AI-generated assets
+- Console and Mac versions
+- Shared saves across hosts
+
+## 14. Tuning (decided in playtesting)
+- Map size and grave count
+- Day / night length
+- Strike counts and noise per tool
+- Prices and the upgrade curve across 3–5 hours
+- Clue frequency
+- Groundskeeper and loot scaling for 1–4 players
+- Buried-teammate rescue timer
+
+---
+
+## 15. Tech stack (verified December 2026)
+
+| Area | Choice | Notes |
+|---|---|---|
+| Engine | **Unity 6.7 LTS** (6000.7) | Released Dec 2026; final Unity 6 release, 2 years of LTS support. Unity 7 (CoreCLR) is due early 2027 with a no-rebuild upgrade path — don't start on the Unity 7 beta. |
+| Render pipeline | URP | PS1 look via custom shader/post-processing. |
+| Build | **Steam build profile** (File → Build Profiles → Steam) | New in 6.7; defines `UNITY_STEAM`. |
+| Netcode | **Netcode for GameObjects 3.x** (3.2.1) | NGO 3 requires 6.7 and auto-installs Netcode for Entities (Unity Netcode) as a dependency. NGO 2.x is only for ≤6.6. Most online tutorials are NGO 1/2 — code must target 3.x APIs (renamed Editor assemblies; obsolete 2.x APIs are now compile errors). Unity Netcode's GhostObjects (prediction) aren't needed for co-op; NGO 3 can add them per object later ("hybrid" objects), but in hybrid mode Unity Netcode drives the connection, so `SteamTransport` would need wrapping in Unity Transport's `NetworkTransportInterface` (built in since 6.6). |
+| Steam SDK wrapper | **Unity Steamworks API** (`com.unity.steamworks-api` 1.1) | First-party, released 2026-11. Wraps the whole Steamworks SDK 1.65: lobbies, P2P networking sockets, cloud storage, friends/invites, achievements, stats, Steam Input. Plugs into the 6.7 Steam build profile (App ID, `steam_appid.txt`). Valve's SDK libraries aren't bundled: download SDK 1.65 from the Steamworks partner site and import it once (Project Settings > Steamworks). Use ONE Steam wrapper. Fallback: Steamworks.NET, whose API has the same names and signatures. |
+| Steam transport | **Our own `SteamTransport`** (`Assets/Scripts/Networking`, assembly `PottersField.Networking`) | Replaces the community `steamnetworkingsockets` transport, which is barely maintained and had bugs (reported success on a refused connection; RTT always 0). Steam P2P listen socket + poll group, SteamID addressing, real RTT, no Nagle delay. Compiles and hosts on NGO 3; a client join needs two Steam accounts on two PCs to test. |
+| Voice | **Dissonance** + free NGO integration | No external service or CCU cap. Fallback: Vivox. |
+| Cloud saves | Steam Auto-Cloud | Configured in Steamworks. |
+| In-editor multiplayer testing | Multiplayer Play Mode | Run host + client in one editor. |
+| Claude tooling | **Unity CLI + Unity Pipeline package**, plus the official Unity Plugin for Claude Code (Unity skills incl. `unity-cli`) | The old in-Editor MCP server (AI Assistant package) is **deprecated** — don't use it. Claude drives the Editor via `unity command` / `unity eval`; `unity mcp configure claude` exists for MCP-only clients. CLI is free but still beta/experimental. |
+
+**Code rules for Claude:**
+- **Fast Enter Play Mode is on by default** in 6.7 (no domain reload): never rely on static fields resetting between play sessions — reset statics explicitly.
+- Write CoreCLR-friendly C# (no Mono-specific behavior) so the Unity 7 upgrade is painless; run Project Auditor before upgrading.
+
+## 16. Dev environment (as of 2026-12-10)
+
+**Machine:** Windows gaming PC (RTX 3080).
+
+**Done:**
+- [x] Unity Hub + Unity Editor installed
+- [x] **Unity CLI** installed (`irm https://unity.com/install.ps1 | iex` in PowerShell, or `winget install Unity.CLI`). Verify with `unity --version`.
+- [x] **Unity plugin for Claude Code** installed at user scope:
+  - `/plugin marketplace add Unity-Technologies/unity-agent-plugin`
+  - `/plugin install unity@unity-agent-plugin`
+  - Verify: `/unity:` lists skills; `/plugin` shows `unity` enabled. Update with `/plugin marketplace update unity-agent-plugin` (auto-update is off for third-party marketplaces).
+
+**Still to do (before Milestone 1 code):**
+- [ ] `unity auth login` → `unity auth status`
+- [ ] `unity editors -i` shows **6000.7.x (6.7 LTS)**; if not, `unity install lts`
+- [ ] Create the project (6.7 LTS, URP, local/no cloud) — via `/unity:new-unity-project` in Claude Code or `unity projects create PottersField --no-cloud`
+- [x] Confirm the Pipeline package: `unity pipeline editors` (install with `unity pipeline install` from the project root if missing); `unity command` lists what Claude can drive
+- [x] Download **Steamworks SDK 1.65** and import it (done 2026-12-11; libraries in Assets/Plugins/Steamworks). Note: do not launch the Editor with `-steamworksSdkPath`, because Multiplayer Play Mode clones inherit it and crash trying to import into their read-only copy. Use Project Settings > Steamworks > Update Steamworks SDK instead.
+- [ ] Add the **Steam build support** module to Editor 6000.7 in Unity Hub, so a Steam build profile can be created (File > Build Profiles).
+- [ ] Git repo + `.gitignore` for Unity (`unity vcs setup`, or `git init` + GitHub)
+- [ ] Put this DESIGN.md in the project root
+
+**Notes:**
+- Run PowerShell commands (`irm …`) in PowerShell, not Command Prompt.
+- Don't use the deprecated in-Editor MCP server from the AI Assistant package.
+- The CLI gives an agent full access to the Editor; keep `unity eval` to local work.
+
+## 17. Milestone 1 — Networked greybox slice
+
+**Goal:** Feel the core loop with two players on two machines before any art goes in. Networking is built in from day one so co-op is never a retrofit.
+
+**In scope (greybox: cubes, capsules, placeholder sounds):**
+1. Unity 6.7 LTS project setup: URP, Input System, Steam build profile, folder structure, NGO 3.x, Unity Steamworks API + `SteamTransport` (plus Unity Transport for fast local testing), Multiplayer Play Mode. **First task: confirm the Steam transport works on NGO 3.** Status: done except the Steam build profile (needs the Steam build-support module from Unity Hub). Own transport compiles and hosts on NGO 3. Still to prove: a client joining from a second PC on a second Steam account.
+2. Host/join flow: host a game, a second player joins via Steam invite or local IP. Status: built. Local-network host, join, leave, rejoin and host-ends-game verified in Multiplayer Play Mode. Steam hosting verified with the SDK (2026-12-11): friends-only lobby created with pf_host and pf_version data, invites enabled, clean leave. A Steam join still needs two PCs with two Steam accounts.
+3. First-person controller (walk, sprint, crouch), networked. Status: built. Owner-authoritative movement and crouch sync verified between two players; stays crouched under low ceilings. Not yet hand-tested with mouse and keyboard.
+
+**Structure (as built):**
+- Scenes: `Boot` (build index 0: NetworkManager + Steam + `SessionManager`, persists) → `MainMenu` → `Graveyard` (loaded for everyone by NGO scene management). Every Play mode run starts from Boot.
+- Code: `Assets/Scripts/{Networking, Gameplay, UI, Editor}`, one assembly each (`PottersField.*`). Menus are UI Toolkit (`Assets/UI`), themed in `Assets/UI/Theme/Common.uss`.
+- `SessionManager` is the one place that hosts, joins and leaves. It picks the transport (Steam or Unity Transport), refuses players on another `ProtocolVersion` or past 4 players, and returns everyone to the menu with a readable reason.
+- Players are spawned by the host's `PlayerSpawner` once the graveyard has loaded for them, not at connection time.
+4. Small procedurally placed grave field (one district, seeded), synced to the client via seed.
+5. Click-per-strike digging, networked (grave depth state synced; any player can dig any grave).
+6. Grave contents roll: empty / valuables / bones. Carried-loot counter per player.
+7. Shed with a bank trigger (deposit into shared pool) and one purchasable upgrade (better shovel).
+8. Noise meter driven by shovel strikes.
+9. Basic Groundskeeper AI (host-authoritative): patrol → investigate noise → chase → catch (drop loot, respawn at shed for now).
+10. Simple day/night toggle that changes his hearing.
+
+**Out of scope for M1:** buried-alive rescue, voice chat, altar and bones powers, clues/memories/subtitles, districts beyond one, saving, Steam Cloud, PS1 shader, real assets.
+
+**Done when:** two players can join, dig together, bank loot, buy the shovel upgrade, and get hunted down by the Groundskeeper — and it's already a little fun.

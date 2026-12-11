@@ -112,3 +112,6 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Written by the Steamworks package for Play mode; regenerated from ProjectSettings/SteamworksSettings.asset
+/steam_appid.txt

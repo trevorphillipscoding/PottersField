@@ -1,0 +1,8 @@
+{
+    "name": "Unity.Steamworks.Settings",
+    "references": ["Unity.Steamworks.Interop"],
+    "includePlatforms": ["Editor", "LinuxStandalone64", "macOSStandalone", "WindowsStandalone64"],
+    "autoReferenced": true,
+    "defineConstraints": ["UNITY_STEAMWORKS_API"],
+    "versionDefines": [{ "name": "com.unity.steamworks-api", "expression": "0.0.0", "define": "UNITY_STEAMWORKS_API" }]
+}

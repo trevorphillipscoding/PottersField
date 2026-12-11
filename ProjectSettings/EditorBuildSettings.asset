@@ -6,7 +6,14 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
+    path: Assets/Scenes/Boot.unity
+    guid: 92ac95e1c3b8b9b44ae085909fcb95ee
+  - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 5ab10ccea876ea44d849eb1040d617f8
+  - enabled: 1
+    path: Assets/Scenes/Graveyard.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
