@@ -35,6 +35,7 @@ namespace PottersField.UI
         private Button m_Resume;
         private Button m_Invite;
         private Button m_Leave;
+        private GraveField m_Field;
 
         private void Awake()
         {
@@ -129,7 +130,13 @@ namespace PottersField.UI
         {
             var net = NetworkManager.Singleton;
             var count = net == null ? 0 : net.IsServer ? net.ConnectedClientsIds.Count : CountPlayers();
-            m_PlayersText.text = $"Players {count} / {SessionManager.MaxPlayers}";
+            if (m_Field == null)
+            {
+                m_Field = FindAnyObjectByType<GraveField>();
+            }
+            // The seed reproduces this graveyard's layout, so it's worth quoting in a bug report.
+            var seed = m_Field != null && m_Field.Seed != 0 ? $"  ·  Graveyard seed {m_Field.Seed}" : "";
+            m_PlayersText.text = $"Players {count} / {SessionManager.MaxPlayers}{seed}";
         }
 
         // A client doesn't see the connection list, but it sees every spawned player.
