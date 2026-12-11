@@ -1,0 +1,477 @@
+using System;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+
+namespace PottersField.Gameplay
+{
+    public enum GroundskeeperState : byte
+    {
+        /// <summary>Waiting for the walkable area to be baked.</summary>
+        Waiting,
+        Patrol,
+        Investigate,
+        Chase,
+        /// <summary>Just caught someone; stands still for a moment.</summary>
+        Caught,
+    }
+
+    /// <summary>
+    /// The Groundskeeper, run by the host and synced to everyone. He patrols the field, walks over to noise
+    /// (any noise nearby, or wherever the noise meter passed its threshold), chases a player he sees, and
+    /// catches them if he gets close: their carried loot drops where they stood and they wake in the shed.
+    /// The shed is safe; he won't go in. Headstones block his view, and crouching shortens how far he sees.
+    /// </summary>
+    [RequireComponent(typeof(NavMeshAgent))]
+    [DisallowMultipleComponent]
+    public sealed class Groundskeeper : NetworkBehaviour
+    {
+        [Header("Scene")]
+        [SerializeField] private GraveyardNavMesh m_NavMesh;
+        [SerializeField] private NoiseMeter m_Noise;
+        [Tooltip("Its bank area is the safe zone: he ignores and won't catch anyone standing in it.")]
+        [SerializeField] private TeamBank m_SafeZone;
+        [SerializeField] private PlayerSpawner m_Spawner;
+        [SerializeField] private LootSack m_SackPrefab;
+
+        [Header("Body")]
+        [Tooltip("Where he sees from.")]
+        [SerializeField] private Transform m_Eye;
+        [SerializeField] private Light m_Lantern;
+        [SerializeField] private Color m_CalmLight = new(1f, 0.78f, 0.45f);
+        [SerializeField] private Color m_AlertLight = new(1f, 0.55f, 0.15f);
+        [SerializeField] private Color m_ChaseLight = new(1f, 0.18f, 0.1f);
+
+        [Header("Patrol")]
+        [Tooltip("He picks patrol points inside this box (world space).")]
+        [SerializeField] private Bounds m_PatrolArea = new(new Vector3(0f, 0f, 14f), new Vector3(44f, 2f, 30f));
+        [SerializeField, Min(0.1f)] private float m_PatrolSpeed = 1.6f;
+        [SerializeField] private Vector2 m_PatrolPause = new(1f, 3f);
+
+        [Header("Hearing")]
+        [Tooltip("He walks over to any noise this close, even when the meter is low.")]
+        [SerializeField, Min(0f)] private float m_HearRadius = 10f;
+        [SerializeField, Min(0.1f)] private float m_InvestigateSpeed = 2.8f;
+        [Tooltip("Seconds he looks around where the noise was before going back to patrolling.")]
+        [SerializeField, Min(0f)] private float m_LookAroundTime = 4f;
+
+        [Header("Sight")]
+        [SerializeField, Min(0f)] private float m_SightDistance = 14f;
+        [SerializeField, Range(10f, 360f)] private float m_FieldOfView = 110f;
+        [Tooltip("Sight distance is multiplied by this for a crouching player.")]
+        [SerializeField, Range(0f, 1f)] private float m_CrouchSightFactor = 0.6f;
+        [Tooltip("He notices anyone this close, whatever way he's facing (unless a wall is in the way).")]
+        [SerializeField, Min(0f)] private float m_SenseRadius = 2.5f;
+        [SerializeField, Min(0.05f)] private float m_PerceptionInterval = 0.2f;
+
+        [Header("Chase and catch")]
+        [SerializeField, Min(0.1f)] private float m_ChaseSpeed = 4.4f;
+        [Tooltip("Seconds without seeing his target before he gives up and checks where he last saw them.")]
+        [SerializeField, Min(0f)] private float m_LoseAfter = 3f;
+        [SerializeField, Min(0.3f)] private float m_CatchDistance = 1.3f;
+        [Tooltip("Seconds he stands still after a catch.")]
+        [SerializeField, Min(0f)] private float m_CatchPause = 3f;
+        [Tooltip("Seconds a caught player is ignored afterwards.")]
+        [SerializeField, Min(0f)] private float m_CatchGrace = 6f;
+
+        private readonly NetworkVariable<GroundskeeperState> m_State = new(GroundskeeperState.Waiting);
+
+        private NavMeshAgent m_Agent;
+        private readonly RaycastHit[] m_Hits = new RaycastHit[8];
+        private NavMeshPath m_Path;
+
+        private PlayerController m_Target;
+        private Vector3 m_LastSeenPosition;
+        private float m_LastSeenTime;
+        private Vector3 m_InvestigatePosition;
+        private float m_StateTimer;
+        private bool m_LookingAround;
+        private float m_NextPerception;
+
+        public GroundskeeperState State => m_State.Value;
+
+        /// <summary>Host only: who he's chasing, or null.</summary>
+        public PlayerController Target => m_Target;
+
+        /// <summary>Host only: a player was caught (client id).</summary>
+        public event Action<ulong> CaughtPlayer;
+
+        private void Awake()
+        {
+            m_Agent = GetComponent<NavMeshAgent>();
+            m_Agent.enabled = false;
+            m_Path = new NavMeshPath();
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            m_State.OnValueChanged += OnStateChanged;
+            ApplyLantern(m_State.Value);
+            if (IsServer && m_Noise != null)
+            {
+                m_Noise.Heard += OnHeard;
+                m_Noise.ThresholdReached += OnThresholdReached;
+            }
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            m_State.OnValueChanged -= OnStateChanged;
+            if (m_Noise != null)
+            {
+                m_Noise.Heard -= OnHeard;
+                m_Noise.ThresholdReached -= OnThresholdReached;
+            }
+            m_Agent.enabled = false;
+        }
+
+        private void OnStateChanged(GroundskeeperState previous, GroundskeeperState current) => ApplyLantern(current);
+
+        private void ApplyLantern(GroundskeeperState state)
+        {
+            if (m_Lantern == null)
+            {
+                return;
+            }
+            m_Lantern.color = state switch
+            {
+                GroundskeeperState.Chase => m_ChaseLight,
+                GroundskeeperState.Investigate => m_AlertLight,
+                _ => m_CalmLight,
+            };
+        }
+
+        // ---------------------------------------------------------------- host
+
+        private void Update()
+        {
+            if (!IsServer || !IsSpawned)
+            {
+                return;
+            }
+            if (m_State.Value == GroundskeeperState.Waiting)
+            {
+                TryStart();
+                return;
+            }
+
+            if (Time.time >= m_NextPerception && m_State.Value != GroundskeeperState.Caught)
+            {
+                m_NextPerception = Time.time + m_PerceptionInterval;
+                Perceive();
+            }
+
+            switch (m_State.Value)
+            {
+                case GroundskeeperState.Patrol:
+                    UpdatePatrol();
+                    break;
+                case GroundskeeperState.Investigate:
+                    UpdateInvestigate();
+                    break;
+                case GroundskeeperState.Chase:
+                    UpdateChase();
+                    break;
+                case GroundskeeperState.Caught:
+                    if (Time.time >= m_StateTimer)
+                    {
+                        StartPatrol();
+                    }
+                    break;
+            }
+        }
+
+        private void TryStart()
+        {
+            if (m_NavMesh == null || !m_NavMesh.IsReady)
+            {
+                return;
+            }
+            if (NavMesh.SamplePosition(transform.position, out var hit, 6f, NavMesh.AllAreas))
+            {
+                transform.position = hit.position;
+            }
+            m_Agent.enabled = true;
+            StartPatrol();
+        }
+
+        private void SetState(GroundskeeperState state)
+        {
+            m_State.Value = state;
+        }
+
+        private void StartPatrol()
+        {
+            m_Target = null;
+            m_Agent.isStopped = false;
+            m_Agent.speed = m_PatrolSpeed;
+            SetState(GroundskeeperState.Patrol);
+            m_StateTimer = 0f;
+            GoToRandomPatrolPoint();
+        }
+
+        private void UpdatePatrol()
+        {
+            if (!Arrived())
+            {
+                return;
+            }
+            if (m_StateTimer <= 0f)
+            {
+                m_StateTimer = Time.time + UnityEngine.Random.Range(m_PatrolPause.x, m_PatrolPause.y);
+            }
+            else if (Time.time >= m_StateTimer)
+            {
+                m_StateTimer = 0f;
+                GoToRandomPatrolPoint();
+            }
+        }
+
+        private void GoToRandomPatrolPoint()
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                var min = m_PatrolArea.min;
+                var max = m_PatrolArea.max;
+                var probe = new Vector3(UnityEngine.Random.Range(min.x, max.x), 0f, UnityEngine.Random.Range(min.z, max.z));
+                if (TryReach(probe, out var point))
+                {
+                    m_Agent.SetDestination(point);
+                    return;
+                }
+            }
+        }
+
+        /// <summary>A reachable point on the ground near <paramref name="probe"/> (not on a roof or a counter).</summary>
+        private bool TryReach(Vector3 probe, out Vector3 point)
+        {
+            point = default;
+            if (!NavMesh.SamplePosition(probe, out var hit, 2.5f, NavMesh.AllAreas) || Mathf.Abs(hit.position.y - probe.y) > 0.4f)
+            {
+                return false;
+            }
+            if (!m_Agent.CalculatePath(hit.position, m_Path) || m_Path.status != NavMeshPathStatus.PathComplete)
+            {
+                return false;
+            }
+            point = hit.position;
+            return true;
+        }
+
+        private void OnHeard(Vector3 position, float amount)
+        {
+            var state = m_State.Value;
+            if (state != GroundskeeperState.Patrol && state != GroundskeeperState.Investigate)
+            {
+                return;
+            }
+            if (FlatDistance(transform.position, position) <= m_HearRadius)
+            {
+                StartInvestigate(position);
+            }
+        }
+
+        private void OnThresholdReached(Vector3 position)
+        {
+            var state = m_State.Value;
+            if (state == GroundskeeperState.Patrol || state == GroundskeeperState.Investigate)
+            {
+                StartInvestigate(position);
+            }
+        }
+
+        private void StartInvestigate(Vector3 position)
+        {
+            if (!TryReach(new Vector3(position.x, 0f, position.z), out var point))
+            {
+                return;
+            }
+            m_Target = null;
+            m_InvestigatePosition = point;
+            m_LookingAround = false;
+            m_Agent.isStopped = false;
+            m_Agent.speed = m_InvestigateSpeed;
+            m_Agent.SetDestination(point);
+            SetState(GroundskeeperState.Investigate);
+        }
+
+        private void UpdateInvestigate()
+        {
+            if (!m_LookingAround)
+            {
+                if (Arrived())
+                {
+                    m_LookingAround = true;
+                    m_StateTimer = Time.time + m_LookAroundTime;
+                }
+                return;
+            }
+            transform.Rotate(0f, 70f * Time.deltaTime, 0f);
+            if (Time.time >= m_StateTimer)
+            {
+                StartPatrol();
+            }
+        }
+
+        private void Perceive()
+        {
+            var seen = FindVisiblePlayer();
+            if (seen == null)
+            {
+                return;
+            }
+            if (m_State.Value != GroundskeeperState.Chase || seen == m_Target)
+            {
+                m_LastSeenPosition = seen.transform.position;
+                m_LastSeenTime = Time.time;
+            }
+            if (m_State.Value != GroundskeeperState.Chase)
+            {
+                m_Target = seen;
+                m_Agent.isStopped = false;
+                m_Agent.speed = m_ChaseSpeed;
+                SetState(GroundskeeperState.Chase);
+            }
+        }
+
+        private void UpdateChase()
+        {
+            if (m_Target == null || !m_Target.IsSpawned || IsSafe(m_Target))
+            {
+                GiveUpChase();
+                return;
+            }
+            if (Time.time - m_LastSeenTime > m_LoseAfter)
+            {
+                GiveUpChase();
+                return;
+            }
+            // Head for where he last saw them; perception refreshes that while they're in sight.
+            if ((m_Agent.destination - m_LastSeenPosition).sqrMagnitude > 0.25f)
+            {
+                m_Agent.SetDestination(m_LastSeenPosition);
+            }
+            if (FlatDistance(transform.position, m_Target.transform.position) <= m_CatchDistance && CanSee(m_Target, m_CatchDistance + 1f, 360f))
+            {
+                Catch(m_Target);
+            }
+        }
+
+        private void GiveUpChase()
+        {
+            var lastSeen = m_LastSeenPosition;
+            m_Target = null;
+            StartInvestigate(lastSeen);
+            if (m_State.Value == GroundskeeperState.Chase)
+            {
+                StartPatrol();
+            }
+        }
+
+        private void Catch(PlayerController player)
+        {
+            var (valuables, bones) = player.TryGetComponent<PlayerLoot>(out var loot) ? loot.ServerEmpty() : (0, 0);
+            if ((valuables > 0 || bones > 0) && m_SackPrefab != null)
+            {
+                var ground = player.transform.position;
+                ground.y = 0f;
+                LootSack.ServerDrop(m_SackPrefab, ground, valuables, bones);
+            }
+
+            var wake = m_Spawner != null ? m_Spawner.PickSpawnPoint() : null;
+            var wakePosition = wake != null ? wake.position : Vector3.zero;
+            var wakeRotation = wake != null ? wake.rotation : Quaternion.identity;
+            if (player.TryGetComponent<PlayerCatch>(out var caught))
+            {
+                caught.ServerCatch(wakePosition, wakeRotation, valuables, bones);
+            }
+
+            m_Target = null;
+            m_Agent.isStopped = true;
+            m_StateTimer = Time.time + m_CatchPause;
+            SetState(GroundskeeperState.Caught);
+            CaughtPlayer?.Invoke(player.OwnerClientId);
+        }
+
+        private PlayerController FindVisiblePlayer()
+        {
+            PlayerController best = null;
+            var bestDistance = float.MaxValue;
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                var playerObject = client.PlayerObject;
+                if (playerObject == null || !playerObject.TryGetComponent<PlayerController>(out var player) || IsSafe(player))
+                {
+                    continue;
+                }
+                if (player.TryGetComponent<PlayerCatch>(out var caught) && Time.time - caught.LastCaughtTime < m_CatchGrace)
+                {
+                    continue;
+                }
+                var distance = FlatDistance(transform.position, player.transform.position);
+                var range = player.IsCrouching ? m_SightDistance * m_CrouchSightFactor : m_SightDistance;
+                var visible = distance <= m_SenseRadius ? CanSee(player, m_SenseRadius, 360f) : CanSee(player, range, m_FieldOfView);
+                if (visible && distance < bestDistance)
+                {
+                    best = player;
+                    bestDistance = distance;
+                }
+            }
+            return best;
+        }
+
+        private bool CanSee(PlayerController player, float range, float fieldOfView)
+        {
+            var eye = m_Eye != null ? m_Eye.position : transform.position + Vector3.up * 1.8f;
+            var target = player.transform.position + Vector3.up * (player.IsCrouching ? 0.7f : 1.3f);
+            var toTarget = target - eye;
+            var distance = toTarget.magnitude;
+            if (distance > range + 1f)
+            {
+                return false;
+            }
+            var flat = new Vector3(toTarget.x, 0f, toTarget.z);
+            if (fieldOfView < 360f && flat.sqrMagnitude > 0.01f && Vector3.Angle(transform.forward, flat) > fieldOfView * 0.5f)
+            {
+                return false;
+            }
+            // Blocked if the nearest thing on the line (other than himself) isn't the player.
+            var count = Physics.RaycastNonAlloc(eye, toTarget / distance, m_Hits, distance, ~0, QueryTriggerInteraction.Ignore);
+            var nearest = float.MaxValue;
+            Collider blocker = null;
+            for (var i = 0; i < count; i++)
+            {
+                var hit = m_Hits[i];
+                if (hit.collider.transform.IsChildOf(transform) || hit.distance >= nearest)
+                {
+                    continue;
+                }
+                nearest = hit.distance;
+                blocker = hit.collider;
+            }
+            return blocker == null || blocker.transform.IsChildOf(player.transform);
+        }
+
+        private bool IsSafe(PlayerController player) => m_SafeZone != null && m_SafeZone.InBankArea(player.transform.position);
+
+        private bool Arrived() =>
+            !m_Agent.pathPending && m_Agent.remainingDistance <= m_Agent.stoppingDistance + 0.3f;
+
+        private static float FlatDistance(Vector3 a, Vector3 b)
+        {
+            a.y = 0f;
+            b.y = 0f;
+            return Vector3.Distance(a, b);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            Gizmos.color = new Color(0.4f, 0.8f, 1f, 0.6f);
+            Gizmos.DrawWireCube(m_PatrolArea.center, m_PatrolArea.size);
+            Gizmos.color = new Color(1f, 0.6f, 0.2f, 0.5f);
+            Gizmos.DrawWireSphere(transform.position, m_HearRadius);
+            Gizmos.color = new Color(1f, 0.2f, 0.1f, 0.5f);
+            Gizmos.DrawWireSphere(transform.position, m_SightDistance);
+        }
+    }
+}

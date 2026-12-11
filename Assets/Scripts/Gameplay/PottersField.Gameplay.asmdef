@@ -4,7 +4,8 @@
     "references": [
         "Unity.Netcode.Runtime",
         "Unity.InputSystem",
-        "PottersField.Networking"
+        "PottersField.Networking",
+        "Unity.AI.Navigation"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

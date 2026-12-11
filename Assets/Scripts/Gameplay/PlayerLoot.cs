@@ -91,6 +91,17 @@ namespace PottersField.Gameplay
             }
         }
 
+        /// <summary>Host only: adds loot to what this player carries (picking up a dropped sack).</summary>
+        internal void ServerAdd(int valuables, int bones)
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+            m_Valuables.Value += Mathf.Max(0, valuables);
+            m_Bones.Value += Mathf.Max(0, bones);
+        }
+
         /// <summary>Host only: takes everything this player carries (banking, or dropping it when caught).</summary>
         internal (int valuables, int bones) ServerEmpty()
         {

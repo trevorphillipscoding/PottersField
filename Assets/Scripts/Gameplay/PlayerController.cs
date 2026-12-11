@@ -59,6 +59,9 @@ namespace PottersField.Gameplay
         /// <summary>How this player is moving, as everyone sees it. The noise meter listens to this.</summary>
         public Gait CurrentGait => m_Gait.Value;
 
+        /// <summary>Whether this player is crouching, as synced (the Groundskeeper sees crouching players less far).</summary>
+        public bool IsCrouching => m_Crouching.Value;
+
         /// <summary>The eyes: the camera sits here for the owner, and it pitches with the view.</summary>
         public Transform CameraRoot => m_CameraRoot;
 

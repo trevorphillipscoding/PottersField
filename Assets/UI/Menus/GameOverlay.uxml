@@ -20,6 +20,10 @@
             <ui:Label name="carried-valuables" class="hud-carried__line" picking-mode="Ignore" />
             <ui:Label name="carried-bones" class="hud-carried__line" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:VisualElement name="caught" class="hud-caught" picking-mode="Ignore">
+            <ui:Label text="HE CAUGHT YOU" class="hud-caught__title" picking-mode="Ignore" />
+            <ui:Label name="caught-text" class="hud-caught__text" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement name="pause" class="pf-overlay hidden">
             <ui:VisualElement class="pf-dialog pause-dialog">
                 <ui:Label text="PAUSED" class="pf-dialog__title" />

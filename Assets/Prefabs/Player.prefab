@@ -533,6 +533,8 @@ GameObject:
   - component: {fileID: 2853493645280977100}
   - component: {fileID: 6081364026852179141}
   - component: {fileID: 5072499936308229684}
+  - component: {fileID: 315582274923434414}
+  - component: {fileID: 8231324054591971534}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -738,3 +740,37 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.Interactor
   ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &315582274923434414
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8928364669390591680}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6544231695bd9cb4d8ff28650b10250a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.PlayerCatch
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_WakeTime: 1.5
+--- !u!114 &8231324054591971534
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8928364669390591680}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e3fdca004f2d45fe8abbed571a8abd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshModifier
+  m_SerializedVersion: 0
+  m_OverrideArea: 0
+  m_Area: 0
+  m_OverrideGenerateLinks: 0
+  m_GenerateLinks: 0
+  m_IgnoreFromBuild: 1
+  m_ApplyToChildren: 1
+  m_AffectedAgents: ffffffffi

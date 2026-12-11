@@ -54,7 +54,8 @@ namespace PottersField.Gameplay
             player.SpawnAsPlayerObject(clientId, destroyWithScene: true);
         }
 
-        private Transform PickSpawnPoint()
+        /// <summary>The next free spawn point in the shed (also where caught players wake).</summary>
+        internal Transform PickSpawnPoint()
         {
             for (var i = 0; i < m_SpawnPoints.Length; i++)
             {

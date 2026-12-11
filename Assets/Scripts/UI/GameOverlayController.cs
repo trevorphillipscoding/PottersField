@@ -48,6 +48,9 @@ namespace PottersField.UI
         private VisualElement m_NoiseFill;
         private VisualElement m_NoiseThreshold;
         private float m_ShownNoise = -1f;
+        private VisualElement m_Caught;
+        private Label m_CaughtText;
+        private float m_CaughtFadeAt = -1f;
         private Interactor m_Interactor;
         private GraveField m_Field;
         private Digger m_Digger;
@@ -70,11 +73,26 @@ namespace PottersField.UI
         private void OnEnable()
         {
             m_Cancel.performed += OnCancel;
+            PlayerCatch.LocalCaught += OnLocalCaught;
         }
 
         private void OnDisable()
         {
             m_Cancel.performed -= OnCancel;
+            PlayerCatch.LocalCaught -= OnLocalCaught;
+        }
+
+        private void OnLocalCaught(int droppedValuables, int droppedBones)
+        {
+            if (m_Caught == null)
+            {
+                return;
+            }
+            m_CaughtText.text = droppedValuables > 0 || droppedBones > 0
+                ? "You dropped what you were carrying where he caught you."
+                : "You wake in the shed.";
+            m_Caught.AddToClassList("hud-caught--shown");
+            m_CaughtFadeAt = Time.unscaledTime + 1.2f;
         }
 
         private void OnDestroy()
@@ -104,6 +122,8 @@ namespace PottersField.UI
             m_Bank = root.Q("bank");
             m_BankTotals = root.Q<Label>("bank-totals");
             m_BankShovel = root.Q<Label>("bank-shovel");
+            m_Caught = root.Q("caught");
+            m_CaughtText = root.Q<Label>("caught-text");
             m_Noise = root.Q("noise");
             m_NoiseFill = root.Q("noise-fill");
             m_NoiseThreshold = root.Q("noise-threshold");
@@ -117,6 +137,12 @@ namespace PottersField.UI
 
         private void Update()
         {
+            if (m_CaughtFadeAt >= 0f && Time.unscaledTime >= m_CaughtFadeAt && m_Caught != null)
+            {
+                m_CaughtFadeAt = -1f;
+                m_Caught.RemoveFromClassList("hud-caught--shown");
+            }
+
             // The player can spawn after the menu opened; keep its input in step.
             var player = PlayerController.Local;
             if (player != null && player.InputEnabled == IsPaused)

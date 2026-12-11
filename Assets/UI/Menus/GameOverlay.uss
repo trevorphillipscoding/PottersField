@@ -173,3 +173,36 @@
 .hud-noise--alarm .hud-noise__title {
     color: var(--pf-danger-bright);
 }
+/* Full screen, after the Groundskeeper catches you: snaps to black, then fades as you wake in the shed. */
+.hud-caught {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgb(4, 4, 5);
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 1.8s;
+    transition-timing-function: ease-in;
+}
+
+.hud-caught--shown {
+    opacity: 1;
+    transition-duration: 0s;
+}
+
+.hud-caught__title {
+    font-size: var(--pf-fs-heading);
+    color: var(--pf-danger-bright);
+    letter-spacing: 4px;
+    -unity-font-style: bold;
+}
+
+.hud-caught__text {
+    margin-top: var(--pf-space-3);
+    font-size: var(--pf-fs-body);
+    color: var(--pf-text-dim);
+}
