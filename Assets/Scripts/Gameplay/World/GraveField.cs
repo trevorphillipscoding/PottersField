@@ -10,6 +10,8 @@ namespace PottersField.Gameplay
     /// NetworkVariable (late joiners included), and each machine builds the same field locally, so no grave is
     /// sent over the network. Graves are rows of plots grouped into sections, split by aisles, with gaps, leaning
     /// markers and a mix of headstones, crosses and stakes.
+    /// It also owns digging: how far each grave has been dug is one synced list indexed by grave id, written
+    /// only by the host. Players ask the host to strike through <see cref="Digger"/>.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GraveField : NetworkBehaviour
@@ -59,7 +61,17 @@ namespace PottersField.Gameplay
         [Header("Keep clear")]
         [SerializeField] private Clearing[] m_Clearings;
 
+        [Header("Digging")]
+        [Tooltip("Shovel strikes to open a grave with the starting shovel.")]
+        [SerializeField, Range(1, 60)] private int m_StrikesToOpen = 10;
+        [Tooltip("World-space particle system, emitted at a grave on each strike.")]
+        [SerializeField] private ParticleSystem m_DirtSpray;
+        [SerializeField, Min(1)] private int m_SprayCount = 14;
+        [SerializeField, Range(0f, 1f)] private float m_ThunkVolume = 0.8f;
+
         private readonly NetworkVariable<int> m_Seed = new();
+        private NetworkList<byte> m_Strikes;
+        private AudioClip m_Thunk;
         private readonly List<Grave> m_Graves = new();
         private Transform m_Root;
         private int m_BuiltSeed;
@@ -75,6 +87,23 @@ namespace PottersField.Gameplay
         /// <summary>Raised on every machine once the field has been built (or rebuilt for a new seed).</summary>
         public event Action Built;
 
+        public int StrikesToOpen => m_StrikesToOpen;
+
+        /// <summary>Raised on every machine when a grave's dig progress changes: (grave id, strikes so far).</summary>
+        public event Action<int, int> DigProgressChanged;
+
+        /// <summary>Host only: a strike landed (grave id, striking client). Noise hooks in here.</summary>
+        public event Action<int, ulong> Struck;
+
+        /// <summary>Host only: a grave was dug open (grave id, client who landed the last strike).</summary>
+        public event Action<int, ulong> Opened;
+
+        private void Awake()
+        {
+            // NetworkList must be created in Awake, not at declaration.
+            m_Strikes = new NetworkList<byte>();
+        }
+
         public override void OnNetworkSpawn()
         {
             if (IsServer && m_Seed.Value == 0)
@@ -82,15 +111,134 @@ namespace PottersField.Gameplay
                 m_Seed.Value = m_FixedSeed != 0 ? m_FixedSeed : PickSeed();
             }
             m_Seed.OnValueChanged += OnSeedChanged;
+            m_Strikes.OnListChanged += OnStrikesChanged;
             Build(m_Seed.Value);
         }
 
         public override void OnNetworkDespawn()
         {
             m_Seed.OnValueChanged -= OnSeedChanged;
+            m_Strikes.OnListChanged -= OnStrikesChanged;
+        }
+
+        public override void OnDestroy()
+        {
+            if (m_Thunk != null)
+            {
+                Destroy(m_Thunk);
+            }
+            base.OnDestroy();
         }
 
         private void OnSeedChanged(int previous, int current) => Build(current);
+
+        public int GetStrikes(int graveId) =>
+            graveId >= 0 && graveId < m_Strikes.Count ? m_Strikes[graveId] : 0;
+
+        public bool IsOpen(int graveId) => GetStrikes(graveId) >= m_StrikesToOpen;
+
+        /// <summary>
+        /// Host only. Lands one strike on a grave if the striker is close enough and it isn't open yet, then
+        /// plays the strike for everyone but the striker (who already played it locally).
+        /// </summary>
+        internal bool TryStrike(int graveId, ulong strikerId, Vector3 strikerPosition, float maxDistance)
+        {
+            if (!IsServer || graveId < 0 || graveId >= m_Graves.Count || graveId >= m_Strikes.Count)
+            {
+                return false;
+            }
+            var strikes = (int)m_Strikes[graveId];
+            if (strikes >= m_StrikesToOpen)
+            {
+                return false;
+            }
+            var offset = m_Graves[graveId].transform.position - strikerPosition;
+            offset.y = 0f;
+            if (offset.sqrMagnitude > maxDistance * maxDistance)
+            {
+                return false;
+            }
+
+            strikes++;
+            m_Strikes[graveId] = (byte)strikes;
+            StrikeEffectsRpc(graveId, strikerId, RpcTarget.Not(strikerId, RpcTargetUse.Temp));
+            Struck?.Invoke(graveId, strikerId);
+            if (strikes >= m_StrikesToOpen)
+            {
+                Opened?.Invoke(graveId, strikerId);
+            }
+            return true;
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void StrikeEffectsRpc(int graveId, ulong strikerId, RpcParams rpcParams = default)
+        {
+            PlayStrikeEffects(graveId);
+            foreach (var digger in FindObjectsByType<Digger>(FindObjectsInactive.Exclude))
+            {
+                if (digger.IsSpawned && digger.OwnerClientId == strikerId)
+                {
+                    digger.PlaySwing();
+                }
+            }
+        }
+
+        /// <summary>Dirt spray and a thunk at a grave. Purely local; changes no state.</summary>
+        public void PlayStrikeEffects(int graveId)
+        {
+            if (graveId < 0 || graveId >= m_Graves.Count)
+            {
+                return;
+            }
+            var position = m_Graves[graveId].transform.position + Vector3.up * 0.15f;
+            if (m_DirtSpray != null)
+            {
+                m_DirtSpray.Emit(new ParticleSystem.EmitParams { position = position, applyShapeToPosition = true }, m_SprayCount);
+            }
+            if (m_Thunk == null)
+            {
+                m_Thunk = MakePlaceholderThunk();
+            }
+            AudioSource.PlayClipAtPoint(m_Thunk, position, m_ThunkVolume);
+        }
+
+        private void OnStrikesChanged(NetworkListEvent<byte> change)
+        {
+            if (change.Type == NetworkListEvent<byte>.EventType.Value && change.Index < m_Graves.Count)
+            {
+                ApplyProgress(change.Index);
+                return;
+            }
+            for (var i = 0; i < m_Graves.Count; i++)
+            {
+                ApplyProgress(i);
+            }
+        }
+
+        private void ApplyProgress(int graveId)
+        {
+            var strikes = GetStrikes(graveId);
+            m_Graves[graveId].SetDigProgress(strikes / (float)m_StrikesToOpen);
+            DigProgressChanged?.Invoke(graveId, strikes);
+        }
+
+        // Placeholder until real audio: a low thud with a burst of grit, generated once.
+        private static AudioClip MakePlaceholderThunk()
+        {
+            const int rate = 44100;
+            var samples = new float[(int)(rate * 0.25f)];
+            var rng = new SeededRandom(7);
+            for (var i = 0; i < samples.Length; i++)
+            {
+                var t = i / (float)rate;
+                var thud = Mathf.Sin(2f * Mathf.PI * 82f * t) * Mathf.Exp(-t * 26f);
+                var grit = (rng.Value * 2f - 1f) * Mathf.Exp(-t * 55f);
+                samples[i] = 0.75f * thud + 0.35f * grit;
+            }
+            var clip = AudioClip.Create("Thunk (placeholder)", samples.Length, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
 
         private static int PickSeed()
         {
@@ -179,6 +327,18 @@ namespace PottersField.Gameplay
             }
 
             m_BuiltSeed = seed;
+            if (IsServer)
+            {
+                m_Strikes.Clear();
+                for (var i = 0; i < m_Graves.Count; i++)
+                {
+                    m_Strikes.Add(0);
+                }
+            }
+            for (var i = 0; i < m_Graves.Count; i++)
+            {
+                ApplyProgress(i);
+            }
             Built?.Invoke();
         }
 

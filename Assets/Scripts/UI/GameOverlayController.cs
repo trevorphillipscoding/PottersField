@@ -36,6 +36,7 @@ namespace PottersField.UI
         private Button m_Invite;
         private Button m_Leave;
         private GraveField m_Field;
+        private Digger m_Digger;
 
         private void Awake()
         {
@@ -90,6 +91,14 @@ namespace PottersField.UI
             if (player != null && player.InputEnabled == IsPaused)
             {
                 player.InputEnabled = !IsPaused;
+            }
+            if (m_Crosshair != null)
+            {
+                if (player != null && m_Digger == null)
+                {
+                    m_Digger = player.GetComponent<Digger>();
+                }
+                m_Crosshair.EnableInClassList("crosshair--target", player != null && m_Digger != null && m_Digger.Target != null);
             }
             if (IsPaused)
             {

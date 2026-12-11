@@ -12,6 +12,20 @@
     background-color: rgba(228, 220, 203, 0.8);
     border-width: 1px;
     border-color: rgba(0, 0, 0, 0.6);
+    border-radius: 1px;
+    transition-property: width, height, margin, background-color, border-radius;
+    transition-duration: 0.08s;
+}
+
+/* Aiming at a grave that can be dug. */
+.crosshair--target {
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+    border-radius: 7px;
+    background-color: rgba(201, 154, 62, 0.25);
+    border-width: 2px;
+    border-color: var(--pf-accent);
 }
 
 .pause-dialog > .pf-button {

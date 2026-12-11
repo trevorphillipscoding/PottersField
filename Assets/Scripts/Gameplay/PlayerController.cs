@@ -59,6 +59,9 @@ namespace PottersField.Gameplay
         /// <summary>How this player is moving, as everyone sees it. The noise meter listens to this.</summary>
         public Gait CurrentGait => m_Gait.Value;
 
+        /// <summary>The eyes: the camera sits here for the owner, and it pitches with the view.</summary>
+        public Transform CameraRoot => m_CameraRoot;
+
         /// <summary>Off while a menu is open: the player stops and the cursor is freed.</summary>
         public bool InputEnabled { get; set; } = true;
 
