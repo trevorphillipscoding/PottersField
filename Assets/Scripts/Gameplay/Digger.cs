@@ -33,17 +33,33 @@ namespace PottersField.Gameplay
         private PlayerController m_Player;
         private InputAction m_Attack;
         private GraveField m_Field;
+        private TeamBank m_Bank;
         private Quaternion m_ShovelRest;
         private float m_SwingStart = float.NegativeInfinity;
         private readonly RaycastHit[] m_Hits = new RaycastHit[8];
         private float m_StrikeCredit;
         private float m_CreditTime;
 
+        /// <summary>The nearest collider under the crosshair within reach (not this player's own), or null.</summary>
+        public Collider AimedCollider { get; private set; }
+
         /// <summary>The grave whose plot the local player is aiming at, open or not, or null.</summary>
         public Grave AimedGrave { get; private set; }
 
         /// <summary>The grave the local player is aiming at and could dig now, or null.</summary>
         public Grave Target { get; private set; }
+
+        private TeamBank Bank
+        {
+            get
+            {
+                if (m_Bank == null)
+                {
+                    m_Bank = FindAnyObjectByType<TeamBank>();
+                }
+                return m_Bank;
+            }
+        }
 
         private GraveField Field
         {
@@ -78,6 +94,7 @@ namespace PottersField.Gameplay
         {
             Target = null;
             AimedGrave = null;
+            AimedCollider = null;
         }
 
         private void Update()
@@ -101,9 +118,9 @@ namespace PottersField.Gameplay
         {
             Target = null;
             AimedGrave = null;
-            var field = Field;
+            AimedCollider = null;
             var eye = m_Player.CameraRoot;
-            if (field == null || !field.IsBuilt || !m_Player.InputEnabled || eye == null)
+            if (!m_Player.InputEnabled || eye == null)
             {
                 return;
             }
@@ -120,7 +137,9 @@ namespace PottersField.Gameplay
                     nearestDistance = hit.distance;
                 }
             }
-            if (nearest == null)
+            AimedCollider = nearest;
+            var field = Field;
+            if (nearest == null || field == null || !field.IsBuilt)
             {
                 return;
             }
@@ -146,7 +165,8 @@ namespace PottersField.Gameplay
             {
                 return;
             }
-            if (Field.TryStrike(graveId, OwnerClientId, transform.position, m_ServerReach))
+            var power = Bank != null ? Bank.ShovelPower : 3;
+            if (Field.TryStrike(graveId, OwnerClientId, transform.position, m_ServerReach, power))
             {
                 m_StrikeCredit -= 1f;
             }

@@ -18,8 +18,8 @@ namespace PottersField.Gameplay
     /// </summary>
     public struct GraveState : INetworkSerializeByMemcpy, IEquatable<GraveState>
     {
-        /// <summary>Shovel strikes landed so far.</summary>
-        public byte Strikes;
+        /// <summary>How deep it's been dug, in shovel work; open at <see cref="GraveField.DepthToOpen"/>.</summary>
+        public byte Depth;
 
         /// <summary>What it held, rolled by the host when it opened.</summary>
         public GraveLoot Loot;
@@ -29,10 +29,10 @@ namespace PottersField.Gameplay
 
         public bool HasLoot => Amount > 0 && (Loot == GraveLoot.Valuables || Loot == GraveLoot.Bones);
 
-        public bool Equals(GraveState other) => Strikes == other.Strikes && Loot == other.Loot && Amount == other.Amount;
+        public bool Equals(GraveState other) => Depth == other.Depth && Loot == other.Loot && Amount == other.Amount;
 
         public override bool Equals(object obj) => obj is GraveState other && Equals(other);
 
-        public override int GetHashCode() => Strikes | ((int)Loot << 8) | (Amount << 16);
+        public override int GetHashCode() => Depth | ((int)Loot << 8) | (Amount << 16);
     }
 }

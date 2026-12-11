@@ -10,7 +10,7 @@ namespace PottersField.Gameplay
     /// NetworkVariable (late joiners included), and each machine builds the same field locally, so no grave is
     /// sent over the network. Graves are rows of plots grouped into sections, split by aisles, with gaps, leaning
     /// markers and a mix of headstones, crosses and stakes.
-    /// It also owns each grave's state (<see cref="GraveState"/>: strikes, then what it held once open) as one
+    /// It also owns each grave's state (<see cref="GraveState"/>: depth dug, then what it held once open) as one
     /// synced list indexed by grave id, written only by the host. Players ask the host to strike through
     /// <see cref="Digger"/> and to take loot through <see cref="PlayerLoot"/>. Contents are rolled by the host
     /// only when a grave opens, from the run seed, so clients can't know them early and a save needs only the seed.
@@ -64,8 +64,8 @@ namespace PottersField.Gameplay
         [SerializeField] private Clearing[] m_Clearings;
 
         [Header("Digging")]
-        [Tooltip("Shovel strikes to open a grave with the starting shovel.")]
-        [SerializeField, Range(1, 60)] private int m_StrikesToOpen = 10;
+        [Tooltip("Depth to open a grave, in shovel work. Each strike digs the team's shovel power (TeamBank): 3 with the starting shovel, so 10 strikes.")]
+        [SerializeField, Range(1, 255)] private int m_DepthToOpen = 30;
         [Tooltip("World-space particle system, emitted at a grave on each strike.")]
         [SerializeField] private ParticleSystem m_DirtSpray;
         [SerializeField, Min(1)] private int m_SprayCount = 14;
@@ -98,7 +98,7 @@ namespace PottersField.Gameplay
         /// <summary>Raised on every machine once the field has been built (or rebuilt for a new seed).</summary>
         public event Action Built;
 
-        public int StrikesToOpen => m_StrikesToOpen;
+        public int DepthToOpen => m_DepthToOpen;
 
         /// <summary>Raised on every machine when a grave's state changes (grave id).</summary>
         public event Action<int> GraveChanged;
@@ -146,28 +146,26 @@ namespace PottersField.Gameplay
         public GraveState GetState(int graveId) =>
             graveId >= 0 && graveId < m_States.Count ? m_States[graveId] : default;
 
-        public int GetStrikes(int graveId) => GetState(graveId).Strikes;
-
-        public bool IsOpen(int graveId) => GetStrikes(graveId) >= m_StrikesToOpen;
+        public bool IsOpen(int graveId) => GetState(graveId).Depth >= m_DepthToOpen;
 
         /// <summary>
-        /// Host only. Lands one strike on a grave if the striker is close enough and it isn't open yet, then
-        /// plays the strike for everyone but the striker (who already played it locally).
+        /// Host only. Lands one strike of <paramref name="power"/> depth on a grave if the striker is close enough
+        /// and it isn't open yet, then plays the strike for everyone but the striker (who already played it locally).
         /// </summary>
-        internal bool TryStrike(int graveId, ulong strikerId, Vector3 strikerPosition, float maxDistance)
+        internal bool TryStrike(int graveId, ulong strikerId, Vector3 strikerPosition, float maxDistance, int power)
         {
             if (!IsServer || !InReach(graveId, strikerPosition, maxDistance))
             {
                 return false;
             }
             var state = m_States[graveId];
-            if (state.Strikes >= m_StrikesToOpen)
+            if (state.Depth >= m_DepthToOpen)
             {
                 return false;
             }
 
-            state.Strikes++;
-            var opened = state.Strikes >= m_StrikesToOpen;
+            state.Depth = (byte)Mathf.Min(m_DepthToOpen, state.Depth + Mathf.Max(1, power));
+            var opened = state.Depth >= m_DepthToOpen;
             if (opened)
             {
                 RollContents(graveId, ref state);
@@ -194,7 +192,7 @@ namespace PottersField.Gameplay
                 return false;
             }
             var state = m_States[graveId];
-            if (state.Strikes < m_StrikesToOpen || !state.HasLoot)
+            if (state.Depth < m_DepthToOpen || !state.HasLoot)
             {
                 return false;
             }
@@ -288,7 +286,7 @@ namespace PottersField.Gameplay
         {
             var state = GetState(graveId);
             var grave = m_Graves[graveId];
-            grave.SetDigProgress(state.Strikes / (float)m_StrikesToOpen);
+            grave.SetDigProgress(state.Depth / (float)m_DepthToOpen);
             grave.SetLoot(state.Loot, state.HasLoot);
             GraveChanged?.Invoke(graveId);
         }

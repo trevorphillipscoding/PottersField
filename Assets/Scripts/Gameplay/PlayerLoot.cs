@@ -91,6 +91,19 @@ namespace PottersField.Gameplay
             }
         }
 
+        /// <summary>Host only: takes everything this player carries (banking, or dropping it when caught).</summary>
+        internal (int valuables, int bones) ServerEmpty()
+        {
+            if (!IsServer)
+            {
+                return (0, 0);
+            }
+            var carried = (m_Valuables.Value, m_Bones.Value);
+            m_Valuables.Value = 0;
+            m_Bones.Value = 0;
+            return carried;
+        }
+
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void TakeRpc(int graveId)
         {

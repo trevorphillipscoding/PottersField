@@ -3,6 +3,11 @@
     <ui:VisualElement name="game-overlay" class="game-overlay" picking-mode="Ignore">
         <ui:VisualElement name="crosshair" class="crosshair" picking-mode="Ignore" />
         <ui:Label name="prompt" class="hud-prompt hidden" picking-mode="Ignore" />
+        <ui:VisualElement name="bank" class="hud-bank hidden" picking-mode="Ignore">
+            <ui:Label text="TEAM BANK" class="hud-bank__title" picking-mode="Ignore" />
+            <ui:Label name="bank-totals" class="hud-bank__totals" picking-mode="Ignore" />
+            <ui:Label name="bank-shovel" class="hud-bank__note" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement name="carried" class="hud-carried" picking-mode="Ignore">
             <ui:Label text="CARRYING" class="hud-carried__title" picking-mode="Ignore" />
             <ui:Label name="carried-valuables" class="hud-carried__line" picking-mode="Ignore" />

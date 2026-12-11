@@ -39,6 +39,11 @@ namespace PottersField.UI
         private Label m_Prompt;
         private Label m_CarriedValuables;
         private Label m_CarriedBones;
+        private VisualElement m_Bank;
+        private Label m_BankTotals;
+        private Label m_BankShovel;
+        private TeamBank m_TeamBank;
+        private Interactor m_Interactor;
         private GraveField m_Field;
         private Digger m_Digger;
         private PlayerLoot m_Loot;
@@ -91,6 +96,9 @@ namespace PottersField.UI
             m_Prompt = root.Q<Label>("prompt");
             m_CarriedValuables = root.Q<Label>("carried-valuables");
             m_CarriedBones = root.Q<Label>("carried-bones");
+            m_Bank = root.Q("bank");
+            m_BankTotals = root.Q<Label>("bank-totals");
+            m_BankShovel = root.Q<Label>("bank-shovel");
 
             m_Resume.clicked += Resume;
             m_Invite.clicked += OnInvite;
@@ -111,6 +119,11 @@ namespace PottersField.UI
             {
                 m_Digger = player.GetComponent<Digger>();
                 m_Loot = player.GetComponent<PlayerLoot>();
+                m_Interactor = player.GetComponent<Interactor>();
+            }
+            if (m_TeamBank == null)
+            {
+                m_TeamBank = FindAnyObjectByType<TeamBank>();
             }
             if (m_Field == null)
             {
@@ -120,6 +133,7 @@ namespace PottersField.UI
             {
                 RefreshAim(player != null);
                 RefreshCarried(player != null);
+                RefreshBank(player);
             }
             if (IsPaused)
             {
@@ -135,7 +149,18 @@ namespace PottersField.UI
 
             string prompt = null;
             var quiet = false;
-            if (open != null && state.HasLoot)
+            var canUse = false;
+            var interactable = hasPlayer && m_Interactor != null ? m_Interactor.Aimed : null;
+            if (interactable != null)
+            {
+                prompt = interactable.GetPrompt(PlayerController.Local, out canUse);
+                quiet = !canUse;
+                if (prompt != null && canUse)
+                {
+                    prompt = $"<b>{m_InteractKey}</b>  {prompt}";
+                }
+            }
+            else if (open != null && state.HasLoot)
             {
                 var what = state.Loot == GraveLoot.Valuables
                     ? $"valuables (worth {state.Amount})"
@@ -148,12 +173,32 @@ namespace PottersField.UI
                 quiet = true;
             }
 
-            m_Crosshair.EnableInClassList("crosshair--target", canDig || (open != null && state.HasLoot));
+            m_Crosshair.EnableInClassList("crosshair--target", canDig || canUse || (open != null && state.HasLoot));
             m_Prompt.EnableInClassList("hidden", prompt == null || IsPaused);
             m_Prompt.EnableInClassList("hud-prompt--quiet", quiet);
             if (prompt != null && m_Prompt.text != prompt)
             {
                 m_Prompt.text = prompt;
+            }
+        }
+
+        private void RefreshBank(PlayerController player)
+        {
+            var inShed = player != null && m_TeamBank != null && m_TeamBank.InBankArea(player.transform.position);
+            m_Bank.EnableInClassList("hidden", !inShed || IsPaused);
+            if (!inShed)
+            {
+                return;
+            }
+            var totals = $"Valuables {m_TeamBank.Valuables}   ·   Bones {m_TeamBank.Bones}";
+            if (m_BankTotals.text != totals)
+            {
+                m_BankTotals.text = totals;
+            }
+            var shovel = $"Team shovel: {m_TeamBank.ShovelName}. Carried loot is banked when you come in here.";
+            if (m_BankShovel.text != shovel)
+            {
+                m_BankShovel.text = shovel;
             }
         }
 

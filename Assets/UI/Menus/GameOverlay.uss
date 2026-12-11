@@ -81,3 +81,35 @@
 .hud-carried__line--empty {
     color: var(--pf-text-faint);
 }
+/* Top-centre, only inside the shed: the team's banked pool and shovel. */
+.hud-bank {
+    position: absolute;
+    top: var(--pf-space-6);
+    left: 50%;
+    width: 420px;
+    margin-left: -210px;
+    padding: var(--pf-space-3) var(--pf-space-4);
+    align-items: center;
+    background-color: rgba(10, 11, 12, 0.6);
+    border-top-width: 2px;
+    border-top-color: var(--pf-accent);
+    border-radius: var(--pf-radius);
+}
+
+.hud-bank__title {
+    font-size: var(--pf-fs-caption);
+    color: var(--pf-text-faint);
+    letter-spacing: 2px;
+    margin-bottom: var(--pf-space-1);
+}
+
+.hud-bank__totals {
+    font-size: var(--pf-fs-label);
+    color: var(--pf-accent-bright);
+}
+
+.hud-bank__note {
+    font-size: var(--pf-fs-caption);
+    color: var(--pf-text-dim);
+    margin-top: var(--pf-space-1);
+}
