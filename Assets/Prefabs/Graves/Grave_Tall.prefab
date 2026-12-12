@@ -402,7 +402,6 @@ GameObject:
   m_Component:
   - component: {fileID: 5640288275259724441}
   - component: {fileID: 215198210128703421}
-  - component: {fileID: 8676407900719144932}
   m_Layer: 0
   m_Name: Plot
   m_TagString: Untagged
@@ -450,26 +449,6 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.9, y: 0.1, z: 1.9}
   m_Center: {x: 0, y: 0.05, z: 0}
---- !u!114 &8676407900719144932
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3024751872489285407}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1e3fdca004f2d45fe8abbed571a8abd5, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshModifier
-  m_SerializedVersion: 0
-  m_OverrideArea: 0
-  m_Area: 0
-  m_OverrideGenerateLinks: 0
-  m_GenerateLinks: 0
-  m_IgnoreFromBuild: 1
-  m_ApplyToChildren: 0
-  m_AffectedAgents: ffffffffi
 --- !u!1 &4576952493302297602
 GameObject:
   m_ObjectHideFlags: 0
@@ -480,6 +459,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3921587008711089401}
   - component: {fileID: 8740728735507339894}
+  - component: {fileID: 908360539395429261}
   m_Layer: 0
   m_Name: Grave_Tall
   m_TagString: Untagged
@@ -526,6 +506,26 @@ MonoBehaviour:
   m_PitDeep: {r: 0.02, g: 0.015, b: 0.01, a: 1}
   m_ValuablesVisual: {fileID: 8652803286539491719}
   m_BonesVisual: {fileID: 6141788036015452910}
+--- !u!114 &908360539395429261
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4576952493302297602}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e3fdca004f2d45fe8abbed571a8abd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshModifier
+  m_SerializedVersion: 0
+  m_OverrideArea: 0
+  m_Area: 0
+  m_OverrideGenerateLinks: 0
+  m_GenerateLinks: 0
+  m_IgnoreFromBuild: 1
+  m_ApplyToChildren: 1
+  m_AffectedAgents: ffffffffi
 --- !u!1 &4580483240753194392
 GameObject:
   m_ObjectHideFlags: 0

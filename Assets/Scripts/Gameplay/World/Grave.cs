@@ -6,7 +6,8 @@ namespace PottersField.Gameplay
     /// One grave in the generated field. Its root sits at the centre of the plot (the patch you dig), with the
     /// head end towards local +Z. <see cref="Id"/> is the same on every player's machine, so grave state is
     /// synced by id (see <see cref="GraveField"/>) instead of giving every grave its own network object.
-    /// This component only draws the grave; it holds no game state of its own.
+    /// This component only draws the grave; it holds no game state of its own. Graves are pooled
+    /// (<see cref="GraveStreamer"/>): only those near a player exist as objects, so one is reused for many ids.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class Grave : MonoBehaviour
@@ -35,25 +36,57 @@ namespace PottersField.Gameplay
         private Vector3 m_MoundScale;
         private Vector3 m_PitScale;
         private Vector3 m_SpoilScale;
+        private Quaternion m_MarkerRotation;
+        private bool m_Cached;
         private MaterialPropertyBlock m_PitBlock;
 
         public int Id { get; private set; } = -1;
         public Transform Marker => m_Marker;
         public Transform Plot => m_Plot;
+        internal Renderer Pit => m_Pit;
 
         /// <summary>0 untouched, 1 fully open.</summary>
         public float DigProgress { get; private set; }
 
         private void Awake()
         {
-            if (m_Mound != null) m_MoundScale = m_Mound.localScale;
-            if (m_Pit != null) m_PitScale = m_Pit.transform.localScale;
-            if (m_Spoil != null) m_SpoilScale = m_Spoil.localScale;
+            Cache();
             SetDigProgress(0f);
             SetLoot(GraveLoot.Unknown, false);
         }
 
-        internal void Init(int id) => Id = id;
+        // The prefab's own scales and rotation, which the dig and the lean are applied on top of. Also called
+        // directly on an inactive copy (which gets no Awake), used to work out how far graves are drawn.
+        private void Cache()
+        {
+            if (m_Cached)
+            {
+                return;
+            }
+            m_Cached = true;
+            if (m_Mound != null) m_MoundScale = m_Mound.localScale;
+            if (m_Pit != null) m_PitScale = m_Pit.transform.localScale;
+            if (m_Spoil != null) m_SpoilScale = m_Spoil.localScale;
+            if (m_Marker != null) m_MarkerRotation = m_Marker.localRotation;
+        }
+
+        /// <summary>Takes on a grave from the layout: its id, its place and its marker's lean (zero for upright).</summary>
+        internal void Place(int id, Vector3 position, float yaw, Vector3 lean)
+        {
+            Cache();
+            Id = id;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
+            SetLean(lean);
+        }
+
+        internal void SetLean(Vector3 lean)
+        {
+            Cache();
+            if (m_Marker != null)
+            {
+                m_Marker.localRotation = Quaternion.Euler(lean) * m_MarkerRotation;
+            }
+        }
 
         internal void SetLoot(GraveLoot loot, bool present)
         {
@@ -63,6 +96,7 @@ namespace PottersField.Gameplay
 
         internal void SetDigProgress(float progress)
         {
+            Cache();
             DigProgress = Mathf.Clamp01(progress);
             var t = DigProgress;
 

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace PottersField.Gameplay
 {
@@ -15,6 +16,8 @@ namespace PottersField.Gameplay
     /// gets a few bytes per dug grave however big the map is. Players ask the host to strike through
     /// <see cref="Digger"/> and to take loot through <see cref="PlayerLoot"/>. Contents are rolled by the host
     /// only when a grave opens, from the run seed, so clients can't know them early and a save needs only the seed.
+    /// Graves are data first: <see cref="GraveStreamer"/> builds objects only near players (and, on the host, near
+    /// the Groundskeeper) and draws the rest with instancing.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class GraveField : NetworkBehaviour
@@ -37,6 +40,9 @@ namespace PottersField.Gameplay
 
         [Header("Cemetery")]
         [SerializeField] private CemeterySettings m_Cemetery = new();
+
+        [Header("Streaming")]
+        [SerializeField] private GraveStreamer.Settings m_Streaming = GraveStreamer.Settings.Default;
 
         [Header("Digging")]
         [Tooltip("Depth to open a grave, in shovel work. Each strike digs the team's shovel power (TeamBank): 3 with the starting shovel, so 10 strikes.")]
@@ -61,15 +67,31 @@ namespace PottersField.Gameplay
         private GraveState[] m_Local = Array.Empty<GraveState>();
         private readonly Dictionary<int, int> m_RecordIndex = new(); // host: grave id -> index in m_Records
         private AudioClip m_Thunk;
-        private readonly List<Grave> m_Graves = new();
-        private Transform m_Root;
+        private GraveStreamer m_Streamer;
         private int m_BuiltSeed;
+        private readonly List<Vector3> m_Observers = new();
+        private PlayerController[] m_Players = Array.Empty<PlayerController>();
+        private Groundskeeper m_Keeper;
+        private float m_NextObserverScan;
 
         /// <summary>The run's seed, or 0 before the host has picked one.</summary>
         public int Seed => m_Seed.Value;
 
-        /// <summary>Every grave, indexed by <see cref="Grave.Id"/>. Empty until the field is built.</summary>
-        public IReadOnlyList<Grave> Graves => m_Graves;
+        /// <summary>How many graves the map has (ids run 0 to this minus one). 0 until the field is built.</summary>
+        public int GraveCount => Layout != null ? Layout.Graves.Count : 0;
+
+        /// <summary>The centre of a grave's plot.</summary>
+        public Vector3 GetPosition(int graveId) =>
+            Layout != null && graveId >= 0 && graveId < Layout.Graves.Count ? Layout.Graves[graveId].Position : Vector3.zero;
+
+        /// <summary>The grave's object, if it's near enough to a player to be built right now.</summary>
+        public bool TryGetGrave(int graveId, out Grave grave)
+        {
+            grave = null;
+            return m_Streamer != null && m_Streamer.TryGet(graveId, out grave);
+        }
+
+        internal GraveStreamer Streamer => m_Streamer;
 
         public bool IsBuilt => m_BuiltSeed != 0;
 
@@ -128,6 +150,8 @@ namespace PottersField.Gameplay
             {
                 Destroy(m_Thunk);
             }
+            m_Streamer?.Dispose();
+            m_Streamer = null;
             base.OnDestroy();
         }
 
@@ -137,6 +161,9 @@ namespace PottersField.Gameplay
             graveId >= 0 && graveId < m_Local.Length ? m_Local[graveId] : default;
 
         public bool IsOpen(int graveId) => GetState(graveId).Depth >= m_DepthToOpen;
+
+        /// <summary>0 untouched, 1 open.</summary>
+        public float GetDigProgress(int graveId) => GetState(graveId).Depth / (float)m_DepthToOpen;
 
         // Host only. The list's change event updates m_Local and the grave on every machine, this one included.
         private void SetState(int graveId, GraveState state)
@@ -210,11 +237,11 @@ namespace PottersField.Gameplay
 
         private bool InReach(int graveId, Vector3 position, float maxDistance)
         {
-            if (graveId < 0 || graveId >= m_Graves.Count)
+            if (graveId < 0 || graveId >= GraveCount)
             {
                 return false;
             }
-            var offset = m_Graves[graveId].transform.position - position;
+            var offset = GetPosition(graveId) - position;
             offset.y = 0f;
             return offset.sqrMagnitude <= maxDistance * maxDistance;
         }
@@ -258,11 +285,11 @@ namespace PottersField.Gameplay
         /// <summary>Dirt spray and a thunk at a grave. Purely local; changes no state.</summary>
         public void PlayStrikeEffects(int graveId)
         {
-            if (graveId < 0 || graveId >= m_Graves.Count)
+            if (graveId < 0 || graveId >= GraveCount)
             {
                 return;
             }
-            var position = m_Graves[graveId].transform.position + Vector3.up * 0.15f;
+            var position = GetPosition(graveId) + Vector3.up * 0.15f;
             if (m_DirtSpray != null)
             {
                 m_DirtSpray.Emit(new ParticleSystem.EmitParams { position = position, applyShapeToPosition = true }, m_SprayCount);
@@ -304,19 +331,90 @@ namespace PottersField.Gameplay
                     m_Local[record.Id] = record.State;
                 }
             }
-            for (var i = 0; i < m_Graves.Count; i++)
+            if (m_Streamer == null)
             {
-                ApplyState(i);
+                return;
+            }
+            m_Streamer.MarkAllChanged();
+            for (var i = 0; i < m_Local.Length; i++)
+            {
+                if (m_Streamer.TryGet(i, out var grave))
+                {
+                    ApplyVisuals(grave);
+                }
+                if (m_Local[i].Depth > 0)
+                {
+                    GraveChanged?.Invoke(i);
+                }
             }
         }
 
         private void ApplyState(int graveId)
         {
-            var state = GetState(graveId);
-            var grave = m_Graves[graveId];
+            if (m_Streamer != null)
+            {
+                m_Streamer.MarkChanged(graveId);
+                if (m_Streamer.TryGet(graveId, out var grave))
+                {
+                    ApplyVisuals(grave);
+                }
+            }
+            GraveChanged?.Invoke(graveId);
+        }
+
+        /// <summary>Shows a built grave's state: how deep it's dug and any loot left in it.</summary>
+        internal void ApplyVisuals(Grave grave)
+        {
+            var state = GetState(grave.Id);
             grave.SetDigProgress(state.Depth / (float)m_DepthToOpen);
             grave.SetLoot(state.Loot, state.HasLoot);
-            GraveChanged?.Invoke(graveId);
+        }
+
+        /// <summary>Box obstacles for every grave marker, for the NavMesh bake (see <see cref="GraveStreamer"/>).</summary>
+        internal void CollectMarkerObstacles(List<NavMeshBuildSource> into, int area) =>
+            m_Streamer?.CollectMarkerObstacles(into, area);
+
+        private void LateUpdate()
+        {
+            if (m_Streamer == null)
+            {
+                return;
+            }
+            GatherObservers();
+            m_Streamer.Stream(m_Observers);
+            m_Streamer.Draw();
+        }
+
+        // Graves are built around the camera and this machine's player; the host also builds them around every
+        // player and the Groundskeeper, whose sight lines are checked against their colliders.
+        private void GatherObservers()
+        {
+            if (Time.unscaledTime >= m_NextObserverScan)
+            {
+                m_NextObserverScan = Time.unscaledTime + 0.5f;
+                m_Players = FindObjectsByType<PlayerController>(FindObjectsInactive.Exclude);
+                if (m_Keeper == null)
+                {
+                    m_Keeper = FindAnyObjectByType<Groundskeeper>();
+                }
+            }
+            m_Observers.Clear();
+            var camera = Camera.main;
+            if (camera != null)
+            {
+                m_Observers.Add(camera.transform.position);
+            }
+            foreach (var player in m_Players)
+            {
+                if (player != null && player.IsSpawned && (IsServer || player.IsOwner))
+                {
+                    m_Observers.Add(player.transform.position);
+                }
+            }
+            if (IsServer && m_Keeper != null)
+            {
+                m_Observers.Add(m_Keeper.transform.position);
+            }
         }
 
         // Placeholder until real audio: a low thud with a burst of grit, generated once.
@@ -359,24 +457,14 @@ namespace PottersField.Gameplay
                 return;
             }
             Layout = CemeteryLayout.Generate(seed, m_Cemetery, m_Variants.Length);
-            m_Root = new GameObject("Graves").transform;
-            m_Root.SetParent(transform, false);
-
-            foreach (var spot in Layout.Graves)
+            var prefabs = new Grave[m_Variants.Length];
+            for (var i = 0; i < prefabs.Length; i++)
             {
-                var prefab = m_Variants[Mathf.Min(spot.Variant, m_Variants.Length - 1)].Prefab;
-                var grave = Instantiate(prefab, spot.Position, Quaternion.Euler(0f, spot.Yaw, 0f), m_Root);
-                grave.name = $"Grave_{m_Graves.Count:0000}";
-                grave.Init(m_Graves.Count);
-                if (spot.Leans && grave.Marker != null)
-                {
-                    grave.Marker.localRotation = Quaternion.Euler(spot.Lean) * grave.Marker.localRotation;
-                }
-                m_Graves.Add(grave);
+                prefabs[i] = m_Variants[i].Prefab;
             }
-
+            m_Local = new GraveState[Layout.Graves.Count];
+            m_Streamer = new GraveStreamer(this, Layout, prefabs, transform, m_Streaming);
             m_BuiltSeed = seed;
-            m_Local = new GraveState[m_Graves.Count];
             if (IsServer)
             {
                 // A new seed is a new run: nothing dug yet.
@@ -389,14 +477,11 @@ namespace PottersField.Gameplay
 
         private void Clear()
         {
-            m_Graves.Clear();
             m_BuiltSeed = 0;
             Layout = null;
-            if (m_Root != null)
-            {
-                Destroy(m_Root.gameObject);
-                m_Root = null;
-            }
+            m_Streamer?.Dispose();
+            m_Streamer = null;
+            m_Local = Array.Empty<GraveState>();
         }
 
         private void OnDrawGizmosSelected()

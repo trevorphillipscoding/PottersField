@@ -85,7 +85,7 @@ namespace PottersField.Gameplay
 
         private void OnStruck(int graveId, ulong strikerId)
         {
-            AddNoise(m_Field.Graves[graveId].transform.position, m_StrikeNoise);
+            AddNoise(m_Field.GetPosition(graveId), m_StrikeNoise);
         }
 
         /// <summary>Host only. Adds a noise at a position; scaled by <see cref="HearingMultiplier"/>.</summary>
