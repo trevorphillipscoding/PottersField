@@ -535,6 +535,7 @@ GameObject:
   - component: {fileID: 5072499936308229684}
   - component: {fileID: 315582274923434414}
   - component: {fileID: 8231324054591971534}
+  - component: {fileID: 1652166400580660377}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -711,7 +712,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   m_ServerReach: 3.6
-  m_MinStrikeInterval: 0.3
+  m_PaceAllowance: 0.6
   m_StrikeBurst: 2
 --- !u!114 &6081364026852179141
 MonoBehaviour:
@@ -727,6 +728,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.PlayerLoot
   ShowTopMostFoldoutHeaderGroup: 1
   m_ServerReach: 3.6
+  m_BoneWeight: 5
+  m_SlowPerOverload: 0.5
+  m_MinSpeed: 0.35
+  m_RattleNoise: 4
+  m_SprintRattle: 2
+  m_CrouchRattle: 0.4
+  m_RattleInterval: 1
 --- !u!114 &5072499936308229684
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -774,3 +782,21 @@ MonoBehaviour:
   m_IgnoreFromBuild: 1
   m_ApplyToChildren: 1
   m_AffectedAgents: ffffffffi
+--- !u!114 &1652166400580660377
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8928364669390591680}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d13f736f8c9784d45bafcea37f305c04, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.PlayerLantern
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_HoldOffset: {x: 0.35, y: 1.15, z: 0.35}
+  m_Colour: {r: 1, g: 0.72, b: 0.38, a: 1}
+  m_IntensityPerMetre: 1.8
+  m_RefillRate: 0.2
+  m_LowOil: 0.15

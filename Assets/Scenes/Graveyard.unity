@@ -686,6 +686,8 @@ MonoBehaviour:
   m_SightDistance: 14
   m_FieldOfView: 110
   m_CrouchSightFactor: 0.6
+  m_LanternSightFactor: 1.8
+  m_DarkSightFactor: 0.55
   m_SenseRadius: 2.5
   m_PerceptionInterval: 0.2
   m_ChaseSpeed: 4.4
@@ -1820,12 +1822,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.DayNightLighting
   m_Cycle: {fileID: 887066902}
   m_Sun: {fileID: 410087040}
-  m_MoonIntensity: 0.3
+  m_MoonIntensity: 0.06
   m_MoonColor: {r: 0.62, g: 0.72, b: 1, a: 1}
   m_MoonTemperature: 11000
   m_MoonRotation: {x: 38, y: 300, z: 0}
-  m_NightAmbientIntensity: 0.12
-  m_NightReflectionIntensity: 0.15
+  m_NightAmbientIntensity: 0.045
+  m_NightReflectionIntensity: 0.06
   m_NightSkyExposure: 0.04
   m_NightSkyTint: {r: 0.2, g: 0.25, b: 0.4, a: 1}
   m_NightFogColor: {r: 0.025, g: 0.03, b: 0.045, a: 1}

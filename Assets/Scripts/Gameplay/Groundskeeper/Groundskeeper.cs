@@ -65,6 +65,10 @@ namespace PottersField.Gameplay
         [SerializeField, Range(10f, 360f)] private float m_FieldOfView = 110f;
         [Tooltip("Sight distance is multiplied by this for a crouching player.")]
         [SerializeField, Range(0f, 1f)] private float m_CrouchSightFactor = 0.6f;
+        [Tooltip("At night, sight distance is multiplied by this for a player carrying a lit lantern: he sees the light.")]
+        [SerializeField, Min(1f)] private float m_LanternSightFactor = 1.8f;
+        [Tooltip("At night, sight distance is multiplied by this for a player in the dark (lantern out).")]
+        [SerializeField, Range(0f, 1f)] private float m_DarkSightFactor = 0.55f;
         [Tooltip("He notices anyone this close, whatever way he's facing (unless a wall is in the way).")]
         [SerializeField, Min(0f)] private float m_SenseRadius = 2.5f;
         [SerializeField, Min(0.05f)] private float m_PerceptionInterval = 0.2f;
@@ -542,7 +546,7 @@ namespace PottersField.Gameplay
                     continue;
                 }
                 var distance = FlatDistance(transform.position, player.transform.position);
-                var range = player.IsCrouching ? SightDistance * m_CrouchSightFactor : SightDistance;
+                var range = SightRange(player);
                 var visible = distance <= m_SenseRadius ? CanSee(player, m_SenseRadius, 360f) : CanSee(player, range, m_FieldOfView);
                 if (visible && distance < bestDistance)
                 {
@@ -551,6 +555,18 @@ namespace PottersField.Gameplay
                 }
             }
             return best;
+        }
+
+        /// <summary>How far he can see this player: a lit lantern carries far at night, darkness hides.</summary>
+        public float SightRange(PlayerController player)
+        {
+            var range = player.IsCrouching ? SightDistance * m_CrouchSightFactor : SightDistance;
+            if (IsNight)
+            {
+                var lit = player.TryGetComponent<PlayerLantern>(out var lantern) && lantern.IsLit;
+                range *= lit ? m_LanternSightFactor : m_DarkSightFactor;
+            }
+            return range;
         }
 
         private bool CanSee(PlayerController player, float range, float fieldOfView)

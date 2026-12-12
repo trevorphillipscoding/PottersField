@@ -418,3 +418,14 @@
 .hud-finders__radar--ready {
     color: var(--pf-accent-bright);
 }
+.hud-finders__fill--oil {
+    background-color: rgb(214, 160, 82);
+}
+
+.hud-finders__fill--low {
+    background-color: rgb(196, 72, 52);
+}
+
+.hud-finders__label--lit {
+    color: var(--pf-accent-bright);
+}

@@ -29,6 +29,10 @@ namespace PottersField.Gameplay
         RadarRange = 9,
         /// <summary>Seconds a radar needs between pulses.</summary>
         RadarCooldown = 10,
+        /// <summary>Metres a player's lantern lights (<see cref="PlayerLantern"/>).</summary>
+        LanternRange = 11,
+        /// <summary>Seconds of light in a full lantern.</summary>
+        LanternOil = 12,
     }
 
     /// <summary>Where an upgrade is listed in the shop.</summary>
@@ -125,6 +129,8 @@ namespace PottersField.Gameplay
             new() { Stat = Stat.DetectorRange, Value = 0f },
             new() { Stat = Stat.RadarRange, Value = 0f },
             new() { Stat = Stat.RadarCooldown, Value = 10f },
+            new() { Stat = Stat.LanternRange, Value = 9f },
+            new() { Stat = Stat.LanternOil, Value = 90f },
         };
 
         [SerializeField] private Track[] m_Tracks = Array.Empty<Track>();

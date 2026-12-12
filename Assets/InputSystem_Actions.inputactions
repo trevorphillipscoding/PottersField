@@ -87,6 +87,15 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "Lantern",
+                    "type": "Button",
+                    "id": "c4a8e2f1-7b3d-4e9a-a5c6-2d8f1b7e9c33",
+                    "expectedControlType": "Button",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                },
+                {
                     "name": "Radar",
                     "type": "Button",
                     "id": "5b0e7c1a-2f4d-4c8e-9a61-7d3e2b9f4a10",
@@ -97,6 +106,28 @@
                 }
             ],
             "bindings": [
+                {
+                    "name": "",
+                    "id": "e7b1d3a9-2c4f-4a8e-9d61-5f3b8c2e7a14",
+                    "path": "<Keyboard>/f",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Lantern",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "3f9c6e2a-8d1b-4b7f-a2e5-9c4d7b1f6e28",
+                    "path": "<Gamepad>/dpad/down",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Gamepad",
+                    "action": "Lantern",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
                 {
                     "name": "",
                     "id": "8c2f1e4b-6a3d-4f7e-b912-3e5a7c9d1f20",

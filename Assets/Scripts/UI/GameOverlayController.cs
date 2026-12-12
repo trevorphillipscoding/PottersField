@@ -98,6 +98,10 @@ namespace PottersField.UI
         private VisualElement m_DetectorFill;
         private Label m_RadarText;
         private string m_RadarKey = "R";
+        private string m_LanternKey = "F";
+        private VisualElement m_LanternFill;
+        private Label m_LanternLabel;
+        private Label m_LanternHint;
         private string m_RadarResult;
         private float m_RadarResultUntil;
         private string m_JumpKey = "Space";
@@ -112,6 +116,11 @@ namespace PottersField.UI
             if (!string.IsNullOrEmpty(key))
             {
                 m_InteractKey = key;
+            }
+            var lanternKey = InputSystem.actions.FindAction("Player/Lantern", true).GetBindingDisplayString(InputBinding.MaskByGroup("Keyboard&Mouse"));
+            if (!string.IsNullOrEmpty(lanternKey))
+            {
+                m_LanternKey = lanternKey;
             }
             var radarKey = InputSystem.actions.FindAction("Player/Radar", true).GetBindingDisplayString(InputBinding.MaskByGroup("Keyboard&Mouse"));
             if (!string.IsNullOrEmpty(radarKey))
@@ -272,6 +281,9 @@ namespace PottersField.UI
             m_DetectorRow = root.Q("detector");
             m_DetectorFill = root.Q("detector-fill");
             m_RadarText = root.Q<Label>("radar");
+            m_LanternFill = root.Q("lantern-fill");
+            m_LanternLabel = root.Q<Label>("lantern-label");
+            m_LanternHint = root.Q<Label>("lantern-hint");
             m_CallMachine = root.Q<Button>("call-machine");
             m_CallMachine.clicked += OnCallMachine;
 
@@ -803,10 +815,18 @@ namespace PottersField.UI
         private void RefreshFinders(PlayerController player)
         {
             var finders = m_Finders != null && m_Finders.IsSpawned ? m_Finders : null;
-            var show = player != null && finders != null && (finders.HasDetector || finders.HasRadar);
+            var lantern = PlayerLantern.Local;
+            var show = player != null && (lantern != null || (finders != null && (finders.HasDetector || finders.HasRadar)));
             m_FindersPanel.EnableInClassList("hidden", !show || InMenu);
             if (!show)
             {
+                return;
+            }
+            RefreshLantern(lantern);
+            if (finders == null)
+            {
+                m_DetectorRow.EnableInClassList("hidden", true);
+                m_RadarText.EnableInClassList("hidden", true);
                 return;
             }
             m_DetectorRow.EnableInClassList("hidden", !finders.HasDetector);
@@ -825,6 +845,29 @@ namespace PottersField.UI
                 m_RadarText.text = text;
             }
             m_RadarText.EnableInClassList("hud-finders__radar--ready", ready);
+        }
+
+        private void RefreshLantern(PlayerLantern lantern)
+        {
+            m_LanternFill.parent.parent.EnableInClassList("hidden", lantern == null);
+            m_LanternHint.EnableInClassList("hidden", lantern == null);
+            if (lantern == null)
+            {
+                return;
+            }
+            var oil = lantern.Oil01;
+            m_LanternFill.style.width = Length.Percent(oil * 100f);
+            m_LanternFill.EnableInClassList("hud-finders__fill--low", oil < 0.2f);
+            m_LanternLabel.EnableInClassList("hud-finders__label--lit", lantern.IsLit);
+            var seconds = Mathf.CeilToInt(lantern.OilSeconds);
+            var text = lantern.Refilling ? "Lantern refilling"
+                : seconds <= 0 ? "Lantern dry  ·  refill at the shed or a drop box"
+                : lantern.IsLit ? $"Lit  ·  {seconds} s of oil  ·  {m_LanternKey} to douse"
+                : $"Dark  ·  {m_LanternKey} to light";
+            if (m_LanternHint.text != text)
+            {
+                m_LanternHint.text = text;
+            }
         }
 
         // ------------------------------------------------------------------ the coachman

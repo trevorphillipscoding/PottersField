@@ -35,6 +35,10 @@ MonoBehaviour:
     Value: 0
   - Stat: 10
     Value: 10
+  - Stat: 11
+    Value: 9
+  - Stat: 12
+    Value: 90
   m_Tracks:
   - Id: shovel
     Name: Digging tools
@@ -290,6 +294,46 @@ MonoBehaviour:
         Value: 25
       - Stat: 10
         Value: 8
+  - Id: lantern
+    Name: Lantern
+    Category: 4
+    Tiers:
+    - Name: Tin lantern
+      Description: 'Lights 9 m around you, 90 s of oil. Refill at the shed or a drop box. At night he sees the light from twice as far: F puts it out.'
+      Price: 0
+      BonePrice: 0
+      Stats:
+      - Stat: 11
+        Value: 9
+      - Stat: 12
+        Value: 90
+    - Name: Oil lantern
+      Description: Lights 13 m, 3 minutes of oil.
+      Price: 120
+      BonePrice: 0
+      Stats:
+      - Stat: 11
+        Value: 13
+      - Stat: 12
+        Value: 180
+    - Name: Carbide lamp
+      Description: Lights 18 m, 5 minutes of fuel.
+      Price: 450
+      BonePrice: 5
+      Stats:
+      - Stat: 11
+        Value: 18
+      - Stat: 12
+        Value: 300
+    - Name: Electric torch
+      Description: Lights 25 m, 10 minutes of battery.
+      Price: 1500
+      BonePrice: 20
+      Stats:
+      - Stat: 11
+        Value: 25
+      - Stat: 12
+        Value: 600
   m_Districts:
   - District: 0
     DepthToOpen: 30
