@@ -21,6 +21,16 @@
             <ui:Label name="carried-bones" class="hud-carried__line" picking-mode="Ignore" />
             <ui:Label name="carried-load" class="hud-carried__line hud-carried__load" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:VisualElement name="finders" class="hud-finders hidden" picking-mode="Ignore">
+            <ui:Label text="FINDERS" class="hud-carried__title" picking-mode="Ignore" />
+            <ui:VisualElement name="detector" class="hud-finders__row" picking-mode="Ignore">
+                <ui:Label text="Detector" class="hud-finders__label" picking-mode="Ignore" />
+                <ui:VisualElement class="hud-finders__bar" picking-mode="Ignore">
+                    <ui:VisualElement name="detector-fill" class="hud-finders__fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label name="radar" class="hud-carried__line hud-finders__radar" picking-mode="Ignore" />
+        </ui:VisualElement>
         <ui:VisualElement name="daynight-banner" class="hud-banner" picking-mode="Ignore">
             <ui:Label name="daynight-title" class="hud-banner__title" picking-mode="Ignore" />
             <ui:Label name="daynight-text" class="hud-banner__text" picking-mode="Ignore" />

@@ -23,6 +23,12 @@ namespace PottersField.Gameplay
         MachineDigRate = 6,
         /// <summary>Noise per second while the machine digs.</summary>
         MachineNoise = 7,
+        /// <summary>Metres the metal detector picks up valuables from; 0 means none (<see cref="Finders"/>).</summary>
+        DetectorRange = 8,
+        /// <summary>Metres a radar pulse marks empty graves within; 0 means none.</summary>
+        RadarRange = 9,
+        /// <summary>Seconds a radar needs between pulses.</summary>
+        RadarCooldown = 10,
     }
 
     /// <summary>Where an upgrade is listed in the shop.</summary>
@@ -116,6 +122,9 @@ namespace PottersField.Gameplay
             new() { Stat = Stat.MachineRadius, Value = 0f },
             new() { Stat = Stat.MachineDigRate, Value = 0f },
             new() { Stat = Stat.MachineNoise, Value = 0f },
+            new() { Stat = Stat.DetectorRange, Value = 0f },
+            new() { Stat = Stat.RadarRange, Value = 0f },
+            new() { Stat = Stat.RadarCooldown, Value = 10f },
         };
 
         [SerializeField] private Track[] m_Tracks = Array.Empty<Track>();

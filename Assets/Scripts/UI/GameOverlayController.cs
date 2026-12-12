@@ -92,6 +92,14 @@ namespace PottersField.UI
         private Button m_Whistle;
         private Button m_CallMachine;
         private DiggingMachine m_Machine;
+        private Finders m_Finders;
+        private VisualElement m_FindersPanel;
+        private VisualElement m_DetectorRow;
+        private VisualElement m_DetectorFill;
+        private Label m_RadarText;
+        private string m_RadarKey = "R";
+        private string m_RadarResult;
+        private float m_RadarResultUntil;
         private string m_JumpKey = "Space";
 
         private void Awake()
@@ -104,6 +112,11 @@ namespace PottersField.UI
             if (!string.IsNullOrEmpty(key))
             {
                 m_InteractKey = key;
+            }
+            var radarKey = InputSystem.actions.FindAction("Player/Radar", true).GetBindingDisplayString(InputBinding.MaskByGroup("Keyboard&Mouse"));
+            if (!string.IsNullOrEmpty(radarKey))
+            {
+                m_RadarKey = radarKey;
             }
             var jump = InputSystem.actions.FindAction("Player/Jump", true).GetBindingDisplayString(InputBinding.MaskByGroup("Keyboard&Mouse"));
             if (!string.IsNullOrEmpty(jump))
@@ -195,6 +208,10 @@ namespace PottersField.UI
             {
                 m_DayNight.NightChanged -= OnNightChanged;
             }
+            if (m_Finders != null)
+            {
+                m_Finders.RadarAnswered -= OnRadarAnswered;
+            }
         }
 
         private void OnUIReload(PanelRenderer panel, VisualElement root, int version)
@@ -251,6 +268,10 @@ namespace PottersField.UI
             m_CoachClose.clicked += CloseCoach;
             m_Whistle = root.Q<Button>("whistle");
             m_Whistle.clicked += OnWhistle;
+            m_FindersPanel = root.Q("finders");
+            m_DetectorRow = root.Q("detector");
+            m_DetectorFill = root.Q("detector-fill");
+            m_RadarText = root.Q<Label>("radar");
             m_CallMachine = root.Q<Button>("call-machine");
             m_CallMachine.clicked += OnCallMachine;
 
@@ -316,12 +337,21 @@ namespace PottersField.UI
             {
                 m_Machine = FindAnyObjectByType<DiggingMachine>();
             }
+            if (m_Finders == null)
+            {
+                m_Finders = FindAnyObjectByType<Finders>();
+                if (m_Finders != null)
+                {
+                    m_Finders.RadarAnswered += OnRadarAnswered;
+                }
+            }
             if (Root != null)
             {
                 RefreshAim(player != null);
                 RefreshCarried(player != null);
                 RefreshBank(player);
                 RefreshNoise(player != null);
+                RefreshFinders(player);
             }
             if (IsPaused)
             {
@@ -385,6 +415,10 @@ namespace PottersField.UI
                 var id = m_Digger.Target.Id;
                 var left = Mathf.CeilToInt((m_Field.GetDepthToOpen(id) - m_Field.GetState(id).Depth) / (float)Mathf.Max(1, m_Digger.Power));
                 prompt = $"{(m_Digger.AutoDig ? "Hold" : "Click")} to dig  ·  {left} {(left == 1 ? "strike" : "strikes")} left";
+                if (m_Finders != null && m_Finders.IsMarkedEmpty(id))
+                {
+                    prompt = $"The radar says it's empty  ·  {prompt}";
+                }
                 quiet = true;
             }
 
@@ -755,6 +789,42 @@ namespace PottersField.UI
             }
             row.Add(buy);
             return row;
+        }
+
+        // ------------------------------------------------------------------ finders
+
+        private void OnRadarAnswered(int marked)
+        {
+            m_RadarResult = marked == 0 ? "Radar: nothing new is empty here"
+                : marked == 1 ? "Radar: 1 empty grave marked" : $"Radar: {marked} empty graves marked";
+            m_RadarResultUntil = Time.unscaledTime + 3f;
+        }
+
+        private void RefreshFinders(PlayerController player)
+        {
+            var finders = m_Finders != null && m_Finders.IsSpawned ? m_Finders : null;
+            var show = player != null && finders != null && (finders.HasDetector || finders.HasRadar);
+            m_FindersPanel.EnableInClassList("hidden", !show || InMenu);
+            if (!show)
+            {
+                return;
+            }
+            m_DetectorRow.EnableInClassList("hidden", !finders.HasDetector);
+            m_DetectorFill.style.width = Length.Percent(finders.Signal * 100f);
+            m_RadarText.EnableInClassList("hidden", !finders.HasRadar);
+            if (!finders.HasRadar)
+            {
+                return;
+            }
+            var cooldown = finders.RadarCooldownLeft;
+            var ready = cooldown <= 0f;
+            var text = Time.unscaledTime < m_RadarResultUntil && m_RadarResult != null ? m_RadarResult
+                : ready ? $"Radar ready  ·  {m_RadarKey}" : $"Radar charging  ·  {Mathf.CeilToInt(cooldown)} s";
+            if (m_RadarText.text != text)
+            {
+                m_RadarText.text = text;
+            }
+            m_RadarText.EnableInClassList("hud-finders__radar--ready", ready);
         }
 
         // ------------------------------------------------------------------ the coachman

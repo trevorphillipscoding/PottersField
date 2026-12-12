@@ -5828,6 +5828,92 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1704199757
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1704199759}
+  - component: {fileID: 1704199758}
+  - component: {fileID: 1704199760}
+  m_Layer: 0
+  m_Name: Finders
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1704199758
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1704199757}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
+  GlobalObjectIdHash: 2537626516
+  InScenePlacedSourceGlobalObjectIdHash: 0
+  GhostObject: {fileID: 0}
+  HasGhost: 0
+  HadBridge: 0
+  m_InScenePlacedDisabledByDefault: 0
+  DeferredDespawnTick: 0
+  Ownership: 1
+  AlwaysReplicateAsRoot: 0
+  SynchronizeTransform: 1
+  m_InScenePlaced: 1
+  ActiveSceneSynchronization: 0
+  SceneMigrationSynchronization: 0
+  SpawnWithObservers: 1
+  DontDestroyWithOwner: 0
+  AutoObjectParentSync: 1
+  SyncOwnerTransformWhenParented: 1
+  AllowOwnerToParent: 0
+  NetworkObjectBridge: {fileID: 0}
+--- !u!4 &1704199759
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1704199757}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1704199760
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1704199757}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d3b8d166d06424f49bf7012249986004, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.Finders
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_Bank: {fileID: 957327679}
+  m_Field: {fileID: 1089374685}
+  m_Noise: {fileID: 1409079283}
+  m_ReadInterval: 0.2
+  m_BeepInterval: {x: 1.2, y: 0.12}
+  m_BeepVolume: 0.3
+  m_RadarNoise: 4
+  m_MarkerDrawDistance: 120
+  m_MarkerMaterial: {fileID: 2100000, guid: 8cb24e6b03802144c9b91c4b58041cdd, type: 2}
 --- !u!1 &1719753099
 GameObject:
   m_ObjectHideFlags: 0
@@ -6936,6 +7022,7 @@ MonoBehaviour:
   m_Speed: 7
   m_DriveNoise: 3
   m_CallMinDistance: 10
+  m_DigAhead: 4.5
   m_Reach: 6
   m_BiteInterval: 0.5
   m_Paint: {fileID: 2100000, guid: eadeb1a8b70b1b94a921af8f2aee045d, type: 2}
@@ -7528,3 +7615,4 @@ SceneRoots:
   - {fileID: 1632277134}
   - {fileID: 1045222562}
   - {fileID: 1968806446}
+  - {fileID: 1704199759}

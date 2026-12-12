@@ -370,3 +370,51 @@
     font-size: var(--pf-fs-body);
     white-space: normal;
 }
+/* Bottom-right: the metal detector's signal and the radar's charge. */
+.hud-finders {
+    position: absolute;
+    right: var(--pf-space-6);
+    bottom: var(--pf-space-6);
+    width: 260px;
+    padding: var(--pf-space-3) var(--pf-space-4);
+    background-color: rgba(10, 11, 12, 0.55);
+    border-right-width: 2px;
+    border-right-color: var(--pf-accent);
+    border-radius: var(--pf-radius);
+}
+
+.hud-finders__row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--pf-space-1);
+}
+
+.hud-finders__label {
+    width: 84px;
+    font-size: var(--pf-fs-body);
+    color: var(--pf-text);
+}
+
+.hud-finders__bar {
+    flex-grow: 1;
+    height: 10px;
+    background-color: rgba(255, 255, 255, 0.08);
+    border-width: 1px;
+    border-color: var(--pf-edge);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.hud-finders__fill {
+    height: 100%;
+    width: 0%;
+    background-color: var(--pf-accent-bright);
+}
+
+.hud-finders__radar {
+    color: var(--pf-text-dim);
+}
+
+.hud-finders__radar--ready {
+    color: var(--pf-accent-bright);
+}

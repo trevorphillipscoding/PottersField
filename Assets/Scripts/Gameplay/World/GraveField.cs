@@ -281,6 +281,18 @@ namespace PottersField.Gameplay
 
         // Its own stream per grave, from the run seed, so the order graves are opened in doesn't matter.
         // The odds and amounts are the grave's district's (economy catalog).
+        /// <summary>
+        /// What a grave holds, worked out from the seed on any machine (the finders use it; the host rolls the same
+        /// when the grave is opened).
+        /// </summary>
+        public GraveLoot PeekContents(int graveId, out int amount)
+        {
+            var state = default(GraveState);
+            RollContents(graveId, ref state);
+            amount = state.Amount;
+            return state.Loot;
+        }
+
         private void RollContents(int graveId, ref GraveState state)
         {
             var table = Loot(graveId);

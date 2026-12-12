@@ -29,6 +29,12 @@ MonoBehaviour:
     Value: 0
   - Stat: 7
     Value: 0
+  - Stat: 8
+    Value: 0
+  - Stat: 9
+    Value: 0
+  - Stat: 10
+    Value: 10
   m_Tracks:
   - Id: shovel
     Name: Digging tools
@@ -212,6 +218,78 @@ MonoBehaviour:
         Value: 10
       - Stat: 7
         Value: 22
+  - Id: detector
+    Name: Metal detector
+    Category: 3
+    Tiers:
+    - Name: No detector
+      Description: Guess.
+      Price: 0
+      BonePrice: 0
+      Stats:
+      - Stat: 8
+        Value: 0
+    - Name: Pocket detector
+      Description: 'Beeps near buried valuables within 6 m: faster when close, higher when rich.'
+      Price: 250
+      BonePrice: 3
+      Stats:
+      - Stat: 8
+        Value: 6
+    - Name: Field detector
+      Description: Hears valuables within 12 m.
+      Price: 800
+      BonePrice: 10
+      Stats:
+      - Stat: 8
+        Value: 12
+    - Name: Deep-seeking detector
+      Description: Hears valuables within 20 m.
+      Price: 2000
+      BonePrice: 30
+      Stats:
+      - Stat: 8
+        Value: 20
+  - Id: radar
+    Name: Ground radar
+    Category: 3
+    Tiers:
+    - Name: No radar
+      Description: Dig and find out.
+      Price: 0
+      BonePrice: 0
+      Stats:
+      - Stat: 9
+        Value: 0
+      - Stat: 10
+        Value: 10
+    - Name: Dowsing rods
+      Description: 'Press R: stakes every empty grave within 8 m. Recharges in 20 s. Makes a little noise.'
+      Price: 400
+      BonePrice: 5
+      Stats:
+      - Stat: 9
+        Value: 8
+      - Stat: 10
+        Value: 20
+    - Name: Ground radar
+      Description: Empty graves within 15 m, every 12 s.
+      Price: 1200
+      BonePrice: 20
+      Stats:
+      - Stat: 9
+        Value: 15
+      - Stat: 10
+        Value: 12
+    - Name: Deep radar
+      Description: Empty graves within 25 m, every 8 s.
+      Price: 3000
+      BonePrice: 50
+      Stats:
+      - Stat: 9
+        Value: 25
+      - Stat: 10
+        Value: 8
   m_Districts:
   - District: 0
     DepthToOpen: 30
