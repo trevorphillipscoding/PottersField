@@ -19,6 +19,7 @@
             <ui:Label text="CARRYING" class="hud-carried__title" picking-mode="Ignore" />
             <ui:Label name="carried-valuables" class="hud-carried__line" picking-mode="Ignore" />
             <ui:Label name="carried-bones" class="hud-carried__line" picking-mode="Ignore" />
+            <ui:Label name="carried-load" class="hud-carried__line hud-carried__load" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:VisualElement name="daynight-banner" class="hud-banner" picking-mode="Ignore">
             <ui:Label name="daynight-title" class="hud-banner__title" picking-mode="Ignore" />

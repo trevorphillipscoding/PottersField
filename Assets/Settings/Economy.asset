@@ -21,6 +21,8 @@ MonoBehaviour:
     Value: 0.5
   - Stat: 3
     Value: 0
+  - Stat: 4
+    Value: 40
   m_Tracks:
   - Id: shovel
     Name: Digging tools
@@ -117,6 +119,45 @@ MonoBehaviour:
         Value: 10
       - Stat: 3
         Value: 1
+  - Id: sack
+    Name: Something to carry it in
+    Category: 1
+    Tiers:
+    - Name: Coat pockets
+      Description: What fits in a dead man's coat. Carries 40 before it slows you.
+      Price: 0
+      BonePrice: 0
+      Stats:
+      - Stat: 4
+        Value: 40
+    - Name: Burlap sack
+      Description: Over the shoulder. Carries 90.
+      Price: 50
+      BonePrice: 0
+      Stats:
+      - Stat: 4
+        Value: 90
+    - Name: Leather satchel
+      Description: Straps that don't cut in. Carries 160.
+      Price: 150
+      BonePrice: 0
+      Stats:
+      - Stat: 4
+        Value: 160
+    - Name: Coal sack
+      Description: Black, deep and quiet. Carries 260.
+      Price: 350
+      BonePrice: 3
+      Stats:
+      - Stat: 4
+        Value: 260
+    - Name: Wheelbarrow
+      Description: One squeaking wheel. Carries 450.
+      Price: 900
+      BonePrice: 10
+      Stats:
+      - Stat: 4
+        Value: 450
   m_Districts:
   - District: 0
     DepthToOpen: 30

@@ -81,6 +81,20 @@
 .hud-carried__line--empty {
     color: var(--pf-text-faint);
 }
+
+.hud-carried__load {
+    margin-top: var(--pf-space-1);
+    color: var(--pf-text-dim);
+}
+
+.hud-carried--heavy {
+    border-left-color: var(--pf-danger);
+}
+
+.hud-carried__line--heavy {
+    color: var(--pf-danger-bright);
+    -unity-font-style: bold;
+}
 /* Top-centre, only inside the shed: the team's banked pool and shovel. */
 .hud-bank {
     position: absolute;

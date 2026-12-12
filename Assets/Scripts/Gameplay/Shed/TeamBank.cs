@@ -47,6 +47,9 @@ namespace PottersField.Gameplay
         /// <summary>Whether holding the dig button keeps swinging.</summary>
         public bool AutoDig => GetStat(Stat.AutoDig) >= 1f;
 
+        /// <summary>Load each player carries before the soft cap bites.</summary>
+        public int CarryCapacity => Mathf.Max(1, Mathf.RoundToInt(GetStat(Stat.CarryCapacity)));
+
         /// <summary>Raised on every machine when the pool or upgrades change.</summary>
         public event Action Changed;
 

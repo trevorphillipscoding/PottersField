@@ -45,6 +45,8 @@ namespace PottersField.UI
         private Label m_Prompt;
         private Label m_CarriedValuables;
         private Label m_CarriedBones;
+        private Label m_CarriedLoad;
+        private VisualElement m_Carried;
         private VisualElement m_Bank;
         private Label m_BankTotals;
         private Label m_BankShovel;
@@ -193,6 +195,8 @@ namespace PottersField.UI
             m_Prompt = root.Q<Label>("prompt");
             m_CarriedValuables = root.Q<Label>("carried-valuables");
             m_CarriedBones = root.Q<Label>("carried-bones");
+            m_CarriedLoad = root.Q<Label>("carried-load");
+            m_Carried = root.Q("carried");
             m_Bank = root.Q("bank");
             m_BankTotals = root.Q<Label>("bank-totals");
             m_BankShovel = root.Q<Label>("bank-shovel");
@@ -383,6 +387,17 @@ namespace PottersField.UI
             var bones = hasPlayer && m_Loot != null ? m_Loot.Bones : 0;
             SetLine(m_CarriedValuables, valuables == 0 ? "No valuables" : $"Valuables worth {valuables}", valuables == 0);
             SetLine(m_CarriedBones, bones == 0 ? "No bones" : bones == 1 ? "1 bone" : $"{bones} bones", bones == 0);
+
+            // The soft cap: how full the sack is, and what being over it costs.
+            var load = hasPlayer && m_Loot != null ? m_Loot.Load : 0;
+            var capacity = hasPlayer && m_Loot != null ? m_Loot.Capacity : 0;
+            var heavy = load > capacity && capacity > 0;
+            var text = heavy
+                ? $"Load {load} / {capacity}  ·  {Mathf.RoundToInt(m_Loot.SpeedMultiplier * 100f)}% speed, rattling"
+                : $"Load {load} / {capacity}";
+            SetLine(m_CarriedLoad, text, load == 0);
+            m_CarriedLoad.EnableInClassList("hud-carried__line--heavy", heavy);
+            m_Carried.EnableInClassList("hud-carried--heavy", heavy);
         }
 
         private static void SetLine(Label label, string text, bool empty)

@@ -15,6 +15,8 @@ namespace PottersField.Gameplay
         SwingTime = 2,
         /// <summary>1 or more: holding the dig button keeps swinging (<see cref="Digger"/>).</summary>
         AutoDig = 3,
+        /// <summary>Load a player carries before it slows them and rattles (<see cref="PlayerLoot"/>).</summary>
+        CarryCapacity = 4,
     }
 
     /// <summary>Where an upgrade is listed in the shop.</summary>
@@ -104,6 +106,7 @@ namespace PottersField.Gameplay
             new() { Stat = Stat.StrikeNoise, Value = 5f },
             new() { Stat = Stat.SwingTime, Value = 0.5f },
             new() { Stat = Stat.AutoDig, Value = 0f },
+            new() { Stat = Stat.CarryCapacity, Value = 40f },
         };
 
         [SerializeField] private Track[] m_Tracks = Array.Empty<Track>();

@@ -68,6 +68,9 @@ namespace PottersField.Gameplay
         /// <summary>Off while a menu is open: the player stops and the cursor is freed.</summary>
         public bool InputEnabled { get; set; } = true;
 
+        /// <summary>Scales every gait's speed; the carried load sets it (<see cref="PlayerLoot"/>).</summary>
+        public float LoadSpeed { get; set; } = 1f;
+
         private CharacterController m_Controller;
         private InputAction m_Move;
         private InputAction m_Look;
@@ -175,7 +178,7 @@ namespace PottersField.Gameplay
                 Look();
             }
 
-            var speed = crouching ? m_CrouchSpeed : sprinting ? m_SprintSpeed : m_WalkSpeed;
+            var speed = (crouching ? m_CrouchSpeed : sprinting ? m_SprintSpeed : m_WalkSpeed) * LoadSpeed;
             var wish = (transform.right * move.x + transform.forward * move.y) * speed;
             m_PlanarVelocity = Vector3.Lerp(m_PlanarVelocity, wish, 1f - Mathf.Exp(-m_Responsiveness * Time.deltaTime));
 
