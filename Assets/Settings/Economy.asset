@@ -23,6 +23,12 @@ MonoBehaviour:
     Value: 0
   - Stat: 4
     Value: 40
+  - Stat: 5
+    Value: 0
+  - Stat: 6
+    Value: 0
+  - Stat: 7
+    Value: 0
   m_Tracks:
   - Id: shovel
     Name: Digging tools
@@ -158,6 +164,54 @@ MonoBehaviour:
       Stats:
       - Stat: 4
         Value: 450
+  - Id: machine
+    Name: Digging machine
+    Category: 5
+    Tiers:
+    - Name: No machine
+      Description: Dig by hand.
+      Price: 0
+      BonePrice: 0
+      Stats:
+      - Stat: 5
+        Value: 0
+      - Stat: 6
+        Value: 0
+      - Stat: 7
+        Value: 0
+    - Name: Steam digger
+      Description: Opens every grave within 6 m at once. Call it from the pause menu; it screams the whole time.
+      Price: 800
+      BonePrice: 15
+      Stats:
+      - Stat: 5
+        Value: 6
+      - Stat: 6
+        Value: 3
+      - Stat: 7
+        Value: 12
+    - Name: Backhoe
+      Description: Every grave within 9 m, twice as fast. Louder.
+      Price: 2400
+      BonePrice: 40
+      Stats:
+      - Stat: 5
+        Value: 9
+      - Stat: 6
+        Value: 6
+      - Stat: 7
+        Value: 16
+    - Name: Excavator
+      Description: Every grave within 13 m, in seconds. They'll hear it in the next parish.
+      Price: 6000
+      BonePrice: 100
+      Stats:
+      - Stat: 5
+        Value: 13
+      - Stat: 6
+        Value: 10
+      - Stat: 7
+        Value: 22
   m_Districts:
   - District: 0
     DepthToOpen: 30

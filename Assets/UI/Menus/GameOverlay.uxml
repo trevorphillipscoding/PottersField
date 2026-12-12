@@ -59,6 +59,7 @@
                 <ui:Label name="players-text" class="pf-dialog__text pf-dialog__text--dim" />
                 <ui:Button name="resume" text="Resume" class="pf-button pf-button--primary" />
                 <ui:Button name="whistle" text="Whistle for the coachman" class="pf-button" />
+                <ui:Button name="call-machine" text="Call the machine here" class="pf-button hidden" />
                 <ui:Label name="time-text" class="pf-dialog__text pf-dialog__text--dim" />
                 <ui:Button name="toggle-night" text="Make it night" class="pf-button" />
                 <ui:Button name="invite" text="Invite friends" class="pf-button" />

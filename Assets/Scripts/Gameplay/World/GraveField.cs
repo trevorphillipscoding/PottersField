@@ -216,6 +216,36 @@ namespace PottersField.Gameplay
         }
 
         /// <summary>
+        /// Host only. Digs a grave deeper without a shovel (the <see cref="DiggingMachine"/>): no reach check, no
+        /// strike effects and no strike noise (the machine makes its own). Returns whether this opened it.
+        /// </summary>
+        internal bool ServerDig(int graveId, int depth)
+        {
+            if (!IsServer || graveId < 0 || graveId >= GraveCount || depth <= 0)
+            {
+                return false;
+            }
+            var state = GetState(graveId);
+            var depthToOpen = GetDepthToOpen(graveId);
+            if (state.Depth >= depthToOpen)
+            {
+                return false;
+            }
+            state.Depth = (byte)Mathf.Min(depthToOpen, state.Depth + depth);
+            var opened = state.Depth >= depthToOpen;
+            if (opened)
+            {
+                RollContents(graveId, ref state);
+            }
+            SetState(graveId, state);
+            if (opened)
+            {
+                Opened?.Invoke(graveId, NetworkManager.ServerClientId);
+            }
+            return opened;
+        }
+
+        /// <summary>
         /// Host only. Empties an open grave's loot for a player standing close enough. Returns what was taken.
         /// </summary>
         internal bool TryTake(int graveId, Vector3 takerPosition, float maxDistance, out GraveLoot loot, out int amount)

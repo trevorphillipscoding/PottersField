@@ -17,6 +17,12 @@ namespace PottersField.Gameplay
         AutoDig = 3,
         /// <summary>Load a player carries before it slows them and rattles (<see cref="PlayerLoot"/>).</summary>
         CarryCapacity = 4,
+        /// <summary>Metres around the team's digging machine it digs; 0 means the team has none (<see cref="DiggingMachine"/>).</summary>
+        MachineRadius = 5,
+        /// <summary>Depth per second the machine digs into every grave of a job.</summary>
+        MachineDigRate = 6,
+        /// <summary>Noise per second while the machine digs.</summary>
+        MachineNoise = 7,
     }
 
     /// <summary>Where an upgrade is listed in the shop.</summary>
@@ -107,6 +113,9 @@ namespace PottersField.Gameplay
             new() { Stat = Stat.SwingTime, Value = 0.5f },
             new() { Stat = Stat.AutoDig, Value = 0f },
             new() { Stat = Stat.CarryCapacity, Value = 40f },
+            new() { Stat = Stat.MachineRadius, Value = 0f },
+            new() { Stat = Stat.MachineDigRate, Value = 0f },
+            new() { Stat = Stat.MachineNoise, Value = 0f },
         };
 
         [SerializeField] private Track[] m_Tracks = Array.Empty<Track>();

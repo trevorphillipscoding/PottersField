@@ -90,6 +90,8 @@ namespace PottersField.UI
         private Coachman m_Coachman;
         private int m_CoachSignature;
         private Button m_Whistle;
+        private Button m_CallMachine;
+        private DiggingMachine m_Machine;
         private string m_JumpKey = "Space";
 
         private void Awake()
@@ -249,6 +251,8 @@ namespace PottersField.UI
             m_CoachClose.clicked += CloseCoach;
             m_Whistle = root.Q<Button>("whistle");
             m_Whistle.clicked += OnWhistle;
+            m_CallMachine = root.Q<Button>("call-machine");
+            m_CallMachine.clicked += OnCallMachine;
 
             SetPaused(IsPaused);
             ShowShop(IsShopOpen);
@@ -308,6 +312,10 @@ namespace PottersField.UI
             {
                 m_Coachman = FindAnyObjectByType<Coachman>();
             }
+            if (m_Machine == null)
+            {
+                m_Machine = FindAnyObjectByType<DiggingMachine>();
+            }
             if (Root != null)
             {
                 RefreshAim(player != null);
@@ -319,6 +327,7 @@ namespace PottersField.UI
             {
                 RefreshPlayers();
                 RefreshWhistle();
+                RefreshCallMachine();
             }
             if (IsShopOpen)
             {
@@ -491,6 +500,7 @@ namespace PottersField.UI
             RefreshPlayers();
             RefreshTime();
             RefreshWhistle();
+            RefreshCallMachine();
             m_Resume.Focus();
         }
 
@@ -890,6 +900,40 @@ namespace PottersField.UI
                 m_Whistle.text = text;
             }
             m_Whistle.SetEnabled(can);
+        }
+
+        private void RefreshCallMachine()
+        {
+            if (m_CallMachine == null)
+            {
+                return;
+            }
+            var player = PlayerController.Local;
+            var machine = m_Machine != null && m_Machine.IsSpawned && m_Machine.Owned ? m_Machine : null;
+            m_CallMachine.EnableInClassList("hidden", machine == null || player == null);
+            if (machine == null || player == null)
+            {
+                return;
+            }
+            var name = machine.MachineName;
+            var can = machine.CanCallFrom(player.transform.position);
+            var text = can ? $"Call the {name} here (it's loud on the way)"
+                : machine.CurrentPhase == DiggingMachine.Phase.Digging ? $"The {name} is busy digging"
+                : $"The {name} is right here";
+            if (m_CallMachine.text != text)
+            {
+                m_CallMachine.text = text;
+            }
+            m_CallMachine.SetEnabled(can);
+        }
+
+        private void OnCallMachine()
+        {
+            if (m_Machine != null)
+            {
+                m_Machine.RequestCall();
+            }
+            SetPaused(false);
         }
 
         private void OnWhistle()
