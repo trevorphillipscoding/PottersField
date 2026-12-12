@@ -405,12 +405,13 @@ namespace PottersField.UI
                 RefreshMap(player);
             }
             var f1 = Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame;
-            if (f1 && HostTuning.IsHost && !IsPaused)
+            if (f1 && HostTuning.IsHost && player != null && !IsPaused)
             {
                 SetTuningOpen(!IsTuningOpen);
             }
-            else if (IsTuningOpen && !HostTuning.IsHost)
+            else if (IsTuningOpen && (!HostTuning.IsHost || player == null))
             {
+                // The game ended (or we were never the host): the panel goes with it.
                 SetTuningOpen(false);
             }
             if (IsTuningOpen)
@@ -784,7 +785,7 @@ namespace PottersField.UI
         private void RefreshTuning()
         {
             var tuner = m_Tuner;
-            if (tuner == null || Time.unscaledTime < m_TuningRefreshAt)
+            if (tuner == null || m_TuningRun == null || m_TuningRun.panel == null || Time.unscaledTime < m_TuningRefreshAt)
             {
                 return;
             }
