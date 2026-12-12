@@ -429,3 +429,128 @@
 .hud-finders__label--lit {
     color: var(--pf-accent-bright);
 }
+/* The shed map. */
+.map-dialog {
+    width: 900px;
+    max-width: 96%;
+    align-items: stretch;
+}
+
+.map-body {
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+.map-side {
+    flex-grow: 1;
+    margin-left: var(--pf-space-4);
+    margin-top: var(--pf-space-3);
+}
+
+.map-note {
+    margin: var(--pf-space-3) 0;
+}
+
+.map-image {
+    width: 560px;
+    height: 560px;
+    flex-shrink: 0;
+    margin: var(--pf-space-3) 0;
+    border-width: 1px;
+    border-color: var(--pf-edge);
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.map-marker {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: visible;
+}
+
+.map-marker__dot {
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background-color: rgb(235, 232, 225);
+    border-width: 1px;
+    border-color: rgb(10, 10, 12);
+}
+
+.map-marker__label {
+    position: absolute;
+    left: 7px;
+    top: -10px;
+    font-size: 13px;
+    color: rgb(235, 232, 225);
+    -unity-font-style: bold;
+    text-shadow: 1px 1px 0 rgb(0, 0, 0);
+    white-space: nowrap;
+}
+
+.map-marker--safe .map-marker__dot {
+    left: -6px;
+    top: -6px;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    background-color: rgb(110, 190, 140);
+}
+
+.map-marker--safe .map-marker__label {
+    color: rgb(150, 220, 170);
+}
+
+.map-marker--player .map-marker__dot {
+    left: -5px;
+    top: -5px;
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    background-color: rgb(120, 180, 255);
+}
+
+.map-marker--you .map-marker__dot {
+    background-color: var(--pf-accent-bright);
+}
+
+.map-marker--you .map-marker__label {
+    color: var(--pf-accent-bright);
+}
+
+.map-legend {
+    flex-direction: column;
+}
+
+.map-legend__item {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--pf-space-2);
+}
+
+
+
+.map-legend__swatch {
+    width: 12px;
+    height: 12px;
+    margin-left: 0;
+    margin-right: var(--pf-space-2);
+    margin-right: var(--pf-space-1);
+    border-width: 1px;
+    border-color: var(--pf-edge);
+}
+
+.map-legend__label {
+    font-size: var(--pf-fs-body);
+    color: var(--pf-text-dim);
+}
+
+.map-legend__swatch--woods { background-color: rgb(43, 64, 38); }
+.map-legend__swatch--rich { background-color: rgb(69, 74, 87); }
+.map-legend__swatch--trenches { background-color: rgb(92, 69, 46); }
+.map-legend__swatch--dug { background-color: rgb(250, 209, 107); }
+.map-legend__swatch--empty { background-color: rgb(217, 51, 38); }
+.map-legend__swatch--safe { background-color: rgb(110, 190, 140); }

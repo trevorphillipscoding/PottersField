@@ -78,6 +78,9 @@ namespace PottersField.Gameplay
         /// <summary>Raised on the local machine when its radar pulse comes back (graves newly marked).</summary>
         public event Action<int> RadarAnswered;
 
+        /// <summary>Raised on every machine when the team's stakes change.</summary>
+        public event Action MarksChanged;
+
         public bool IsMarkedEmpty(int graveId) => m_MarkSet.Contains(graveId);
 
         private void Awake()
@@ -101,7 +104,11 @@ namespace PottersField.Gameplay
             m_Marks.OnListChanged -= OnMarksChanged;
         }
 
-        private void OnMarksChanged(NetworkListEvent<int> change) => RebuildMarks();
+        private void OnMarksChanged(NetworkListEvent<int> change)
+        {
+            RebuildMarks();
+            MarksChanged?.Invoke();
+        }
 
         private void RebuildMarks()
         {

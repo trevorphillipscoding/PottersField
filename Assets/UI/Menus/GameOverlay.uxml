@@ -46,6 +46,29 @@
             <ui:Label text="HE CAUGHT YOU" class="hud-caught__title" picking-mode="Ignore" />
             <ui:Label name="caught-text" class="hud-caught__text" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:VisualElement name="map" class="pf-overlay hidden">
+            <ui:VisualElement class="pf-dialog map-dialog">
+                <ui:VisualElement class="shop-header">
+                    <ui:Label text="THE GRAVEYARD" class="pf-dialog__title shop-header__title" />
+                    <ui:Label name="map-summary" class="shop-header__bank" />
+                </ui:VisualElement>
+                <ui:VisualElement class="map-body">
+                <ui:VisualElement name="map-image" class="map-image" />
+                <ui:VisualElement class="map-side">
+                <ui:VisualElement class="map-legend">
+                    <ui:VisualElement class="map-legend__item"><ui:VisualElement class="map-legend__swatch map-legend__swatch--woods" /><ui:Label text="Pauper woods" class="map-legend__label" /></ui:VisualElement>
+                    <ui:VisualElement class="map-legend__item"><ui:VisualElement class="map-legend__swatch map-legend__swatch--rich" /><ui:Label text="Rich row" class="map-legend__label" /></ui:VisualElement>
+                    <ui:VisualElement class="map-legend__item"><ui:VisualElement class="map-legend__swatch map-legend__swatch--trenches" /><ui:Label text="Mass trenches" class="map-legend__label" /></ui:VisualElement>
+                    <ui:VisualElement class="map-legend__item"><ui:VisualElement class="map-legend__swatch map-legend__swatch--dug" /><ui:Label text="Dug" class="map-legend__label" /></ui:VisualElement>
+                    <ui:VisualElement class="map-legend__item"><ui:VisualElement class="map-legend__swatch map-legend__swatch--empty" /><ui:Label text="Radar: empty" class="map-legend__label" /></ui:VisualElement>
+                    <ui:VisualElement class="map-legend__item"><ui:VisualElement class="map-legend__swatch map-legend__swatch--safe" /><ui:Label text="Safe" class="map-legend__label" /></ui:VisualElement>
+                </ui:VisualElement>
+                <ui:Label text="He is never on the map." class="pf-dialog__text pf-dialog__text--dim map-note" />
+                <ui:Button name="map-close" text="Step away" class="pf-button" />
+                </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement name="shop" class="pf-overlay hidden">
             <ui:VisualElement class="pf-dialog shop-dialog">
                 <ui:VisualElement class="shop-header">

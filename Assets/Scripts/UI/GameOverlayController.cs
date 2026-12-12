@@ -32,7 +32,9 @@ namespace PottersField.UI
         public bool IsCoachOpen { get; private set; }
 
         /// <summary>A menu (pause, shop or travel) has the cursor and this player's input.</summary>
-        public bool InMenu => IsPaused || IsShopOpen || IsCoachOpen;
+        public bool IsMapOpen { get; private set; }
+
+        public bool InMenu => IsPaused || IsShopOpen || IsCoachOpen || IsMapOpen;
 
         private PanelRenderer m_Panel;
         private int m_UIVersion;
@@ -82,6 +84,11 @@ namespace PottersField.UI
         private Fence m_ShopFence;
         private int[] m_ShopLevels = System.Array.Empty<int>();
         private int m_ShopSignature;
+        private VisualElement m_MapDialog;
+        private VisualElement m_MapImage;
+        private Label m_MapSummary;
+        private ShedMap m_Map;
+        private readonly System.Collections.Generic.Dictionary<ulong, VisualElement> m_MapPlayers = new();
         private VisualElement m_CoachDialog;
         private Label m_CoachBank;
         private ScrollView m_CoachList;
@@ -139,6 +146,7 @@ namespace PottersField.UI
             m_Cancel.performed += OnCancel;
             PlayerCatch.LocalCaught += OnLocalCaught;
             Fence.ShopRequested += OpenShop;
+            ShedMap.MapRequested += OpenMap;
             Coachman.TravelRequested += OpenCoach;
         }
 
@@ -147,6 +155,7 @@ namespace PottersField.UI
             m_Cancel.performed -= OnCancel;
             PlayerCatch.LocalCaught -= OnLocalCaught;
             Fence.ShopRequested -= OpenShop;
+            ShedMap.MapRequested -= OpenMap;
             Coachman.TravelRequested -= OpenCoach;
         }
 
@@ -270,6 +279,10 @@ namespace PottersField.UI
             m_ShopClose = root.Q<Button>("shop-close");
             m_ShopClose.clicked += CloseShop;
 
+            m_MapDialog = root.Q("map");
+            m_MapImage = root.Q("map-image");
+            m_MapSummary = root.Q<Label>("map-summary");
+            root.Q<Button>("map-close").clicked += CloseMap;
             m_CoachDialog = root.Q("coach");
             m_CoachBank = root.Q<Label>("coach-bank");
             m_CoachList = root.Q<ScrollView>("coach-list");
@@ -374,6 +387,10 @@ namespace PottersField.UI
             if (IsShopOpen)
             {
                 RefreshShop(player);
+            }
+            if (IsMapOpen)
+            {
+                RefreshMap(player);
             }
             if (IsCoachOpen)
             {
@@ -524,6 +541,10 @@ namespace PottersField.UI
             {
                 CloseCoach();
             }
+            if (paused && IsMapOpen)
+            {
+                CloseMap();
+            }
             IsPaused = paused;
             if (Root == null)
             {
@@ -638,7 +659,140 @@ namespace PottersField.UI
                 CloseCoach();
                 return;
             }
+            if (IsMapOpen)
+            {
+                CloseMap();
+                return;
+            }
             SetPaused(!IsPaused);
+        }
+
+        // ------------------------------------------------------------------ the shed map
+
+        /// <summary>Opens the map (the board in the shed raises this when the local player reads it).</summary>
+        public void OpenMap(ShedMap map)
+        {
+            if (map == null || IsPaused || map.Texture == null)
+            {
+                return;
+            }
+            m_Map = map;
+            IsMapOpen = true;
+            map.Refresh(true);
+            m_MapImage.style.backgroundImage = new StyleBackground(map.Texture);
+            BuildMapMarkers(map);
+            m_MapDialog.EnableInClassList("hidden", false);
+            m_Crosshair.EnableInClassList("hidden", InMenu);
+            RefreshMap(PlayerController.Local);
+            m_MapDialog.Q<Button>("map-close").Focus();
+        }
+
+        public void CloseMap()
+        {
+            m_Map = null;
+            IsMapOpen = false;
+            if (Root == null)
+            {
+                return;
+            }
+            m_MapDialog.EnableInClassList("hidden", true);
+            m_Crosshair.EnableInClassList("hidden", InMenu);
+        }
+
+        private static readonly string[] s_LandmarkNames = { "Weeping angel", "Birch grove", "Chapel ruin", "Dead oak", "Well", "Bell tower", "Great obelisk" };
+        private static readonly string[] s_SafeNames = { "Chapel", "Crypt", "Ossuary" };
+
+        private void BuildMapMarkers(ShedMap map)
+        {
+            m_MapImage.Clear();
+            m_MapPlayers.Clear();
+            var layout = map.Field.Layout;
+            foreach (var landmark in layout.Landmarks)
+            {
+                var index = (int)landmark.Kind;
+                AddMapMarker(map.ToMap(landmark.Position), index < s_LandmarkNames.Length ? s_LandmarkNames[index] : landmark.Kind.ToString(), null);
+            }
+            foreach (var zone in layout.SafeZones)
+            {
+                var index = (int)zone.Kind;
+                AddMapMarker(map.ToMap(zone.Position), (index < s_SafeNames.Length ? s_SafeNames[index] : zone.Kind.ToString()) + " (safe)", "map-marker--safe");
+            }
+            AddMapMarker(map.ToMap(map.transform.position), "The shed (safe)", "map-marker--safe");
+        }
+
+        private VisualElement AddMapMarker(Vector2 at, string text, string className)
+        {
+            var marker = new VisualElement { pickingMode = PickingMode.Ignore };
+            marker.AddToClassList("map-marker");
+            if (className != null)
+            {
+                marker.AddToClassList(className);
+            }
+            marker.style.left = Length.Percent(at.x * 100f);
+            marker.style.top = Length.Percent(at.y * 100f);
+            var dot = new VisualElement { pickingMode = PickingMode.Ignore };
+            dot.AddToClassList("map-marker__dot");
+            marker.Add(dot);
+            marker.Add(MakeLabel(text, "map-marker__label"));
+            m_MapImage.Add(marker);
+            return marker;
+        }
+
+        private void RefreshMap(PlayerController player)
+        {
+            var map = m_Map;
+            if (map == null)
+            {
+                return;
+            }
+            if (player == null || !map.InReach(player.transform.position, 1f))
+            {
+                CloseMap();
+                return;
+            }
+            map.Refresh();
+            // Where everyone is right now (never the Groundskeeper).
+            var seen = new System.Collections.Generic.HashSet<ulong>();
+            foreach (var other in FindObjectsByType<PlayerController>(FindObjectsInactive.Exclude))
+            {
+                if (!other.IsSpawned)
+                {
+                    continue;
+                }
+                var id = other.OwnerClientId;
+                seen.Add(id);
+                if (!m_MapPlayers.TryGetValue(id, out var marker))
+                {
+                    marker = AddMapMarker(Vector2.zero, other.IsOwner ? "You" : $"Player {id + 1}", "map-marker--player");
+                    marker.EnableInClassList("map-marker--you", other.IsOwner);
+                    m_MapPlayers[id] = marker;
+                }
+                var at = map.ToMap(other.transform.position);
+                marker.style.left = Length.Percent(at.x * 100f);
+                marker.style.top = Length.Percent(at.y * 100f);
+            }
+            foreach (var id in new System.Collections.Generic.List<ulong>(m_MapPlayers.Keys))
+            {
+                if (!seen.Contains(id))
+                {
+                    m_MapPlayers[id].RemoveFromHierarchy();
+                    m_MapPlayers.Remove(id);
+                }
+            }
+            var field = map.Field;
+            var dug = 0;
+            for (var i = 0; i < field.GraveCount; i++)
+            {
+                if (field.IsOpen(i))
+                {
+                    dug++;
+                }
+            }
+            var text = $"{dug} of {field.GraveCount} graves dug";
+            if (m_MapSummary.text != text)
+            {
+                m_MapSummary.text = text;
+            }
         }
 
         /// <summary>Opens the shop at a counter (the fence raises this when the local player trades).</summary>

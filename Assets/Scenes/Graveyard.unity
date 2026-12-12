@@ -580,6 +580,63 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 220672910}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &289064506
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 289064508}
+  - component: {fileID: 289064507}
+  m_Layer: 0
+  m_Name: Shed map
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &289064507
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 289064506}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f9a73468a1facd4a9422dcf51d8890d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.ShedMap
+  m_Field: {fileID: 1089374685}
+  m_Finders: {fileID: 1704199760}
+  m_BoardMaterial: {fileID: 2100000, guid: c9025e064f0121145b1dadc1af8e4ca4, type: 2}
+  m_PaperMaterial: {fileID: 2100000, guid: c68626ee5979e714b9d4f9a6390427cb, type: 2}
+  m_Resolution: 512
+  m_Reach: 4
+  m_Outside: {r: 0.05, g: 0.05, b: 0.06, a: 1}
+  m_Woods: {r: 0.17, g: 0.25, b: 0.15, a: 1}
+  m_Rich: {r: 0.27, g: 0.29, b: 0.34, a: 1}
+  m_Trenches: {r: 0.36, g: 0.27, b: 0.18, a: 1}
+  m_Path: {r: 0.55, g: 0.5, b: 0.4, a: 1}
+  m_Dug: {r: 0.98, g: 0.82, b: 0.42, a: 1}
+  m_MarkedEmpty: {r: 0.85, g: 0.2, b: 0.15, a: 1}
+--- !u!4 &289064508
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 289064506}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
+  m_LocalPosition: {x: -3.27, y: 0, z: -8.6}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &318352386
 GameObject:
   m_ObjectHideFlags: 0
@@ -704,6 +761,17 @@ MonoBehaviour:
   m_NightHuntChance: 0.6
   m_DayHuntChance: 0.35
   m_HuntSpread: 7
+  m_HeatCell: 20
+  m_HeatHalfLife: 45
+  m_MinHeat: 6
+  m_DriftChance: 0.6
+  m_DriftSpread: 12
+  m_IsolationWeight: 0.05
+  m_CatchUpFrom: 50
+  m_CatchUpAt: 140
+  m_CatchUpMax: 2.5
+  m_LoudnessRef: 5
+  m_MaxHearScale: 3
 --- !u!136 &318352390
 CapsuleCollider:
   m_ObjectHideFlags: 0
@@ -7618,3 +7686,4 @@ SceneRoots:
   - {fileID: 1045222562}
   - {fileID: 1968806446}
   - {fileID: 1704199759}
+  - {fileID: 289064508}
