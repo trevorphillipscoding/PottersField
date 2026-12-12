@@ -7,7 +7,8 @@ namespace PottersField.Gameplay
     /// <summary>
     /// A building the Groundskeeper cannot enter (chapel, crypt, ossuary). Built locally on every machine by
     /// <see cref="CemeteryBuilder"/>; a NavMesh modifier keeps him out, and this lets him (and anything else)
-    /// ask whether a player is sheltering inside. The shed is safe too, through <see cref="TeamBank"/>.
+    /// ask whether a player is sheltering inside. Each has a drop box: walking in banks what you carry, as in the
+    /// shed (<see cref="TeamBank"/>). The coachman stops outside its door.
     /// </summary>
     [NoAutoStaticsCleanup] // s_All is cleared explicitly in ResetStatics.
     [DisallowMultipleComponent]
@@ -20,6 +21,9 @@ namespace PottersField.Gameplay
         [SerializeField] private Bounds m_Interior = new(new Vector3(0f, 1.5f, 0f), new Vector3(6f, 3f, 8f));
 
         public SafeZoneKind Kind => m_Kind;
+
+        /// <summary>The sheltered interior, in this object's local space; its front (-z) has the door.</summary>
+        public Bounds Interior => m_Interior;
 
         public static IReadOnlyList<SafeZone> All => s_All;
 

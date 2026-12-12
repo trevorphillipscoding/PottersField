@@ -5,8 +5,9 @@ using UnityEngine;
 namespace PottersField.Gameplay
 {
     /// <summary>
-    /// The team's shared pool and upgrades, kept by the host on the shed. A player who walks into the shed
-    /// banks everything they carry; once banked it's safe and belongs to the team. Upgrades are tiers of the
+    /// The team's shared pool and upgrades, kept by the host on the shed. A player who walks into the shed, or
+    /// into any safe zone (each has a drop box), banks everything they carry; once banked it's safe and belongs
+    /// to the team. Upgrades are tiers of the
     /// tracks in the <see cref="EconomyCatalog"/>, bought at the <see cref="Fence"/>, and apply to everyone:
     /// the bank keeps only which tier of each track is owned, and works out the team's stats from them.
     /// </summary>
@@ -131,7 +132,10 @@ namespace PottersField.Gameplay
             tier != null && m_Valuables.Value >= tier.Price && m_Bones.Value >= tier.BonePrice;
 
         /// <summary>Whether a point is inside the shed's banking area.</summary>
-        public bool InBankArea(Vector3 position) => m_BankArea != null && m_BankArea.bounds.Contains(position + Vector3.up * 0.5f);
+        public bool InShed(Vector3 position) => m_BankArea != null && m_BankArea.bounds.Contains(position + Vector3.up * 0.5f);
+
+        /// <summary>Whether loot carried to this point is banked: the shed, or a safe zone's drop box.</summary>
+        public bool InBankArea(Vector3 position) => InShed(position) || SafeZone.Contains(position + Vector3.up * 0.5f);
 
         private void Update()
         {

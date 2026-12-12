@@ -28,8 +28,11 @@ namespace PottersField.UI
         /// <summary>Whether the fence's shop is open on this machine.</summary>
         public bool IsShopOpen { get; private set; }
 
-        /// <summary>A menu (pause or shop) has the cursor and this player's input.</summary>
-        public bool InMenu => IsPaused || IsShopOpen;
+        /// <summary>Whether the coachman's travel screen is open on this machine.</summary>
+        public bool IsCoachOpen { get; private set; }
+
+        /// <summary>A menu (pause, shop or travel) has the cursor and this player's input.</summary>
+        public bool InMenu => IsPaused || IsShopOpen || IsCoachOpen;
 
         private PanelRenderer m_Panel;
         private int m_UIVersion;
@@ -79,6 +82,15 @@ namespace PottersField.UI
         private Fence m_ShopFence;
         private int[] m_ShopLevels = System.Array.Empty<int>();
         private int m_ShopSignature;
+        private VisualElement m_CoachDialog;
+        private Label m_CoachBank;
+        private ScrollView m_CoachList;
+        private Button m_CoachClose;
+        private Coachman m_CoachTarget;
+        private Coachman m_Coachman;
+        private int m_CoachSignature;
+        private Button m_Whistle;
+        private string m_JumpKey = "Space";
 
         private void Awake()
         {
@@ -91,6 +103,11 @@ namespace PottersField.UI
             {
                 m_InteractKey = key;
             }
+            var jump = InputSystem.actions.FindAction("Player/Jump", true).GetBindingDisplayString(InputBinding.MaskByGroup("Keyboard&Mouse"));
+            if (!string.IsNullOrEmpty(jump))
+            {
+                m_JumpKey = jump;
+            }
         }
 
         private void OnEnable()
@@ -98,6 +115,7 @@ namespace PottersField.UI
             m_Cancel.performed += OnCancel;
             PlayerCatch.LocalCaught += OnLocalCaught;
             Fence.ShopRequested += OpenShop;
+            Coachman.TravelRequested += OpenCoach;
         }
 
         private void OnDisable()
@@ -105,6 +123,7 @@ namespace PottersField.UI
             m_Cancel.performed -= OnCancel;
             PlayerCatch.LocalCaught -= OnLocalCaught;
             Fence.ShopRequested -= OpenShop;
+            Coachman.TravelRequested -= OpenCoach;
         }
 
         private void OnNightChanged(bool night)
@@ -223,8 +242,17 @@ namespace PottersField.UI
             m_ShopClose = root.Q<Button>("shop-close");
             m_ShopClose.clicked += CloseShop;
 
+            m_CoachDialog = root.Q("coach");
+            m_CoachBank = root.Q<Label>("coach-bank");
+            m_CoachList = root.Q<ScrollView>("coach-list");
+            m_CoachClose = root.Q<Button>("coach-close");
+            m_CoachClose.clicked += CloseCoach;
+            m_Whistle = root.Q<Button>("whistle");
+            m_Whistle.clicked += OnWhistle;
+
             SetPaused(IsPaused);
             ShowShop(IsShopOpen);
+            ShowCoach(IsCoachOpen);
         }
 
         private void Update()
@@ -276,6 +304,10 @@ namespace PottersField.UI
             {
                 m_Field = FindAnyObjectByType<GraveField>();
             }
+            if (m_Coachman == null)
+            {
+                m_Coachman = FindAnyObjectByType<Coachman>();
+            }
             if (Root != null)
             {
                 RefreshAim(player != null);
@@ -286,10 +318,15 @@ namespace PottersField.UI
             if (IsPaused)
             {
                 RefreshPlayers();
+                RefreshWhistle();
             }
             if (IsShopOpen)
             {
                 RefreshShop(player);
+            }
+            if (IsCoachOpen)
+            {
+                RefreshCoach(player);
             }
         }
 
@@ -303,7 +340,16 @@ namespace PottersField.UI
             var quiet = false;
             var canUse = false;
             var interactable = hasPlayer && m_Interactor != null ? m_Interactor.Aimed : null;
-            if (interactable != null)
+            if (m_Coachman != null && m_Coachman.LocalRiding)
+            {
+                var where = m_Coachman.DestinationName ?? "the next stop";
+                prompt = m_Coachman.CurrentPhase == Coachman.Phase.Boarding
+                    ? $"Leaving for {where} in {Mathf.CeilToInt(m_Coachman.SecondsToDeparture)} s  ·  <b>{m_JumpKey}</b> to get off"
+                    : $"Riding to {where}  ·  <b>{m_JumpKey}</b> to jump off";
+                canDig = false;
+                open = null;
+            }
+            else if (interactable != null)
             {
                 prompt = interactable.GetPrompt(PlayerController.Local, out canUse);
                 quiet = !canUse;
@@ -419,6 +465,10 @@ namespace PottersField.UI
             {
                 CloseShop();
             }
+            if (paused && IsCoachOpen)
+            {
+                CloseCoach();
+            }
             IsPaused = paused;
             if (Root == null)
             {
@@ -440,6 +490,7 @@ namespace PottersField.UI
             m_Leave.text = hosting ? "End game for everyone" : "Leave game";
             RefreshPlayers();
             RefreshTime();
+            RefreshWhistle();
             m_Resume.Focus();
         }
 
@@ -524,6 +575,11 @@ namespace PottersField.UI
             if (IsShopOpen)
             {
                 CloseShop();
+                return;
+            }
+            if (IsCoachOpen)
+            {
+                CloseCoach();
                 return;
             }
             SetPaused(!IsPaused);
@@ -689,6 +745,160 @@ namespace PottersField.UI
             }
             row.Add(buy);
             return row;
+        }
+
+        // ------------------------------------------------------------------ the coachman
+
+        /// <summary>Opens the travel screen at the hearse (the coachman raises this when the local player hires him).</summary>
+        public void OpenCoach(Coachman coach)
+        {
+            if (coach == null || IsPaused || IsShopOpen)
+            {
+                return;
+            }
+            m_CoachTarget = coach;
+            m_CoachSignature = 0;
+            ShowCoach(true);
+            RefreshCoach(PlayerController.Local);
+            var first = m_CoachList?.Q<Button>(className: "pf-button--primary");
+            (first ?? m_CoachClose)?.Focus();
+        }
+
+        public void CloseCoach()
+        {
+            m_CoachTarget = null;
+            ShowCoach(false);
+        }
+
+        private void ShowCoach(bool open)
+        {
+            IsCoachOpen = open && m_CoachTarget != null;
+            if (Root == null)
+            {
+                return;
+            }
+            m_CoachDialog.EnableInClassList("hidden", !IsCoachOpen);
+            m_Crosshair.EnableInClassList("hidden", InMenu);
+        }
+
+        private void RefreshCoach(PlayerController player)
+        {
+            var coach = m_CoachTarget;
+            if (coach == null || m_CoachList == null)
+            {
+                return;
+            }
+            // He left (a teammate hired him) or we walked off: nothing to choose here any more.
+            if (player == null || coach.CurrentPhase != Coachman.Phase.Parked || !coach.InReach(player.transform.position))
+            {
+                CloseCoach();
+                return;
+            }
+            var bank = coach.Bank;
+            var stops = coach.Stops;
+            var bones = bank != null ? bank.Bones : 0;
+            var signature = System.HashCode.Combine(bones, coach.AtStop, stops.Count);
+            if (signature == m_CoachSignature && m_CoachList.childCount > 0)
+            {
+                return;
+            }
+            m_CoachSignature = signature;
+            m_CoachBank.text = $"{bones} {(bones == 1 ? "bone" : "bones")} banked";
+            m_CoachList.Clear();
+            m_CoachList.Add(MakeLabel("STOPS", "shop-category"));
+            for (var i = 0; i < stops.Count; i++)
+            {
+                m_CoachList.Add(BuildCoachRow(coach, i, bones));
+            }
+        }
+
+        private VisualElement BuildCoachRow(Coachman coach, int index, int bones)
+        {
+            var stop = coach.Stops[index];
+            var here = coach.AtStop == index;
+            var fare = coach.Fare(index);
+            var affordable = !here && bones >= fare;
+
+            var row = new VisualElement { name = $"coach-row-{index}" };
+            row.AddToClassList("shop-row");
+            row.EnableInClassList("shop-row--affordable", affordable);
+            var info = new VisualElement();
+            info.AddToClassList("shop-row__info");
+            info.Add(MakeLabel(char.ToUpperInvariant(stop.Name[0]) + stop.Name.Substring(1), "shop-row__name"));
+            info.Add(MakeLabel(here ? "You're here." : $"{Mathf.RoundToInt(coach.DistanceTo(stop.Position))} m away", "shop-row__owned"));
+            if (!here && !affordable)
+            {
+                info.Add(MakeLabel($"Short {fare - bones} {(fare - bones == 1 ? "bone" : "bones")}", "shop-row__short"));
+            }
+            row.Add(info);
+
+            var ride = new Button { name = $"coach-ride-{index}" };
+            ride.AddToClassList("pf-button");
+            ride.AddToClassList("shop-row__buy");
+            ride.EnableInClassList("pf-button--primary", affordable);
+            ride.text = here ? "Here" : $"Ride  ·  {fare} {(fare == 1 ? "bone" : "bones")}";
+            ride.SetEnabled(affordable);
+            ride.clicked += () => Ride(index);
+            row.Add(ride);
+            return row;
+        }
+
+        private void Ride(int stop)
+        {
+            var coach = m_CoachTarget;
+            CloseCoach();
+            if (coach != null)
+            {
+                coach.RequestRide(stop);
+            }
+        }
+
+        private void RefreshWhistle()
+        {
+            if (m_Whistle == null)
+            {
+                return;
+            }
+            var player = PlayerController.Local;
+            var coach = m_Coachman != null && m_Coachman.IsSpawned ? m_Coachman : null;
+            m_Whistle.EnableInClassList("hidden", coach == null || player == null);
+            if (coach == null || player == null)
+            {
+                return;
+            }
+            var fare = coach.WhistleFare(player.transform.position);
+            var bones = coach.Bank != null ? coach.Bank.Bones : 0;
+            string text;
+            var can = false;
+            if (coach.LocalRiding || coach.InReach(player.transform.position))
+            {
+                text = "The coachman is right here";
+            }
+            else if (!coach.CanWhistleFrom(player.transform.position))
+            {
+                text = "The coachman is busy";
+            }
+            else
+            {
+                can = bones >= fare;
+                text = can
+                    ? $"Whistle for the coachman  ·  {fare} bones"
+                    : $"Whistle for the coachman: needs {fare} bones ({bones} banked)";
+            }
+            if (m_Whistle.text != text)
+            {
+                m_Whistle.text = text;
+            }
+            m_Whistle.SetEnabled(can);
+        }
+
+        private void OnWhistle()
+        {
+            if (m_Coachman != null)
+            {
+                m_Coachman.RequestWhistle();
+            }
+            SetPaused(false);
         }
 
         private static Label MakeLabel(string text, string className)

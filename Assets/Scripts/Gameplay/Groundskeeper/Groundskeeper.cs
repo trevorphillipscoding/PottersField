@@ -586,7 +586,7 @@ namespace PottersField.Gameplay
         }
 
         private bool IsSafe(PlayerController player) =>
-            (m_SafeZone != null && m_SafeZone.InBankArea(player.transform.position)) || SafeZone.Contains(player.transform.position);
+            (m_SafeZone != null && m_SafeZone.InShed(player.transform.position)) || SafeZone.Contains(player.transform.position);
 
         private Bounds PatrolArea
         {

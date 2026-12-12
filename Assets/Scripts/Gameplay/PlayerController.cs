@@ -68,6 +68,12 @@ namespace PottersField.Gameplay
         /// <summary>Off while a menu is open: the player stops and the cursor is freed.</summary>
         public bool InputEnabled { get; set; } = true;
 
+        /// <summary>
+        /// Owner only: a seat this player rides on (the coachman's hearse). While set, the player sits there and can
+        /// only look around; clear it to walk again.
+        /// </summary>
+        public Transform Seat { get; set; }
+
         /// <summary>Scales every gait's speed; the carried load sets it (<see cref="PlayerLoot"/>).</summary>
         public float LoadSpeed { get; set; } = 1f;
 
@@ -80,6 +86,7 @@ namespace PottersField.Gameplay
         private Vector3 m_PlanarVelocity;
         private float m_VerticalVelocity;
         private float m_Pitch;
+        private bool m_SeatedOff;
         private float m_Height;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -168,6 +175,17 @@ namespace PottersField.Gameplay
             Cursor.lockState = active ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !active;
 
+            if (Seat != null)
+            {
+                Ride(active);
+                return;
+            }
+            if (m_SeatedOff)
+            {
+                m_SeatedOff = false;
+                m_Controller.enabled = true;
+            }
+
             var move = active ? Vector2.ClampMagnitude(m_Move.ReadValue<Vector2>(), 1f) : Vector2.zero;
             var wantsCrouch = active && m_Crouch.IsPressed();
             var crouching = wantsCrouch || (m_Crouching.Value && !HasHeadroom());
@@ -198,6 +216,40 @@ namespace PottersField.Gameplay
             if (m_Gait.Value != gait)
             {
                 m_Gait.Value = gait;
+            }
+        }
+
+        // Sitting: no walking, no collisions (the hearse carries us), just looking around.
+        private void Ride(bool active)
+        {
+            if (m_Controller.enabled)
+            {
+                m_Controller.enabled = false;
+                m_SeatedOff = true;
+            }
+            if (active)
+            {
+                Look();
+            }
+            m_PlanarVelocity = Vector3.zero;
+            m_VerticalVelocity = 0f;
+            transform.position = Seat.position;
+            if (m_Crouching.Value)
+            {
+                m_Crouching.Value = false;
+            }
+            if (m_Gait.Value != Gait.Still)
+            {
+                m_Gait.Value = Gait.Still;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            // Follow the seat after it moved this frame, so the view doesn't lag behind the hearse.
+            if (IsOwner && Seat != null)
+            {
+                transform.position = Seat.position;
             }
         }
 

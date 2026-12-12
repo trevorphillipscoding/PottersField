@@ -41,12 +41,24 @@
                 <ui:Button name="shop-close" text="Step away from the counter" class="pf-button" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="coach" class="pf-overlay hidden">
+            <ui:VisualElement class="pf-dialog shop-dialog">
+                <ui:VisualElement class="shop-header">
+                    <ui:Label text="THE COACHMAN" class="pf-dialog__title shop-header__title" />
+                    <ui:Label name="coach-bank" class="shop-header__bank" />
+                </ui:VisualElement>
+                <ui:Label text="He takes bones from the team bank, and the hearse is loud. Teammates can climb aboard before he leaves; jump to get off." class="pf-dialog__text pf-dialog__text--dim shop-intro" />
+                <ui:ScrollView name="coach-list" class="shop-list" />
+                <ui:Button name="coach-close" text="Not now" class="pf-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement name="pause" class="pf-overlay hidden">
             <ui:VisualElement class="pf-dialog pause-dialog">
                 <ui:Label text="PAUSED" class="pf-dialog__title" />
                 <ui:Label name="session-text" class="pf-dialog__text" />
                 <ui:Label name="players-text" class="pf-dialog__text pf-dialog__text--dim" />
                 <ui:Button name="resume" text="Resume" class="pf-button pf-button--primary" />
+                <ui:Button name="whistle" text="Whistle for the coachman" class="pf-button" />
                 <ui:Label name="time-text" class="pf-dialog__text pf-dialog__text--dim" />
                 <ui:Button name="toggle-night" text="Make it night" class="pf-button" />
                 <ui:Button name="invite" text="Invite friends" class="pf-button" />

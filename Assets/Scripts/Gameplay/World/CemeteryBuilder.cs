@@ -503,6 +503,11 @@ namespace PottersField.Gameplay
                     break;
             }
 
+            // The drop box against the back wall: loot carried in here is banked (TeamBank).
+            var box = Part(t, Shape.Cube, m_Wood, new Vector3(width * 0.25f, 0.5f, length * 0.5f - wall - 0.45f), new Vector3(1.1f, 0.9f, 0.7f));
+            box.name = "Drop box";
+            Part(t, Shape.Cube, m_Dark, new Vector3(width * 0.25f, 0.96f, length * 0.5f - wall - 0.45f), new Vector3(0.6f, 0.03f, 0.12f), solid: Solid.None);
+
             // A warm lamp inside, so shelter reads as shelter at night.
             var lamp = new GameObject("Lamp").transform;
             lamp.SetParent(t, false);
