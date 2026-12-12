@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -99,6 +100,31 @@ namespace PottersField.Gameplay
         [Tooltip("How far from the player those hunting patrol points can be.")]
         [SerializeField, Min(0f)] private float m_HuntSpread = 7f;
 
+        [Header("At scale (one hunter, a massive map)")]
+        [Tooltip("Size of the cells noise is remembered in.")]
+        [SerializeField, Min(1f)] private float m_HeatCell = 20f;
+        [Tooltip("Seconds for remembered noise to halve.")]
+        [SerializeField, Min(1f)] private float m_HeatHalfLife = 45f;
+        [Tooltip("Remembered noise a cell needs before he drifts towards it.")]
+        [SerializeField, Min(0f)] private float m_MinHeat = 6f;
+        [Tooltip("Chance a patrol point is picked near the loudest recent activity (when not hunting a player).")]
+        [SerializeField, Range(0f, 1f)] private float m_DriftChance = 0.6f;
+        [SerializeField, Min(0f)] private float m_DriftSpread = 12f;
+        [Tooltip("Hunting prefers isolated players: each metre to their nearest teammate adds this much weight.")]
+        [SerializeField, Min(0f)] private float m_IsolationWeight = 0.05f;
+        [Tooltip("Farther than this from every player (outside safety), he starts to speed up.")]
+        [SerializeField, Min(0f)] private float m_CatchUpFrom = 50f;
+        [Tooltip("At this distance from everyone he moves at the full catch-up speed.")]
+        [SerializeField, Min(1f)] private float m_CatchUpAt = 140f;
+        [Tooltip("Patrol and investigate speeds are multiplied by up to this when far from everyone.")]
+        [SerializeField, Min(1f)] private float m_CatchUpMax = 2.5f;
+        [Tooltip("Louder noises carry further: hearing radius grows with the square root of loudness over this.")]
+        [SerializeField, Min(0.1f)] private float m_LoudnessRef = 5f;
+        [SerializeField, Min(1f)] private float m_MaxHearScale = 3f;
+
+        private readonly Dictionary<Vector2Int, Vector2> m_Heat = new(); // cell -> (amount, time it was last decayed)
+        private float m_CatchUp = 1f;
+
         private readonly NetworkVariable<GroundskeeperState> m_State = new(GroundskeeperState.Waiting);
 
         private NavMeshAgent m_Agent;
@@ -126,6 +152,91 @@ namespace PottersField.Gameplay
         private float ChaseSpeed => IsNight ? m_NightChaseSpeed : m_ChaseSpeed;
         private float SightDistance => IsNight ? m_NightSightDistance : m_SightDistance;
         private float HearRadius => IsNight ? m_NightHearRadius : m_HearRadius;
+
+        /// <summary>Host only: the patrol and investigate speed multiplier from being far from everyone.</summary>
+        public float CatchUp => m_CatchUp;
+
+        /// <summary>Host only: the middle of the cell with the most remembered noise, and how much.</summary>
+        public bool TryGetHotSpot(out Vector3 position, out float heat)
+        {
+            position = default;
+            heat = 0f;
+            var bestCell = default(Vector2Int);
+            foreach (var cell in m_Heat.Keys)
+            {
+                var amount = HeatAt(cell);
+                if (amount > heat)
+                {
+                    heat = amount;
+                    bestCell = cell;
+                }
+            }
+            if (heat <= 0f)
+            {
+                return false;
+            }
+            position = new Vector3((bestCell.x + 0.5f) * m_HeatCell, 0f, (bestCell.y + 0.5f) * m_HeatCell);
+            return true;
+        }
+
+        private float HeatAt(Vector2Int cell)
+        {
+            if (!m_Heat.TryGetValue(cell, out var entry))
+            {
+                return 0f;
+            }
+            return entry.x * Mathf.Pow(0.5f, (Time.time - entry.y) / m_HeatHalfLife);
+        }
+
+        private void Remember(Vector3 position, float amount)
+        {
+            var cell = new Vector2Int(Mathf.FloorToInt(position.x / m_HeatCell), Mathf.FloorToInt(position.z / m_HeatCell));
+            m_Heat[cell] = new Vector2(HeatAt(cell) + amount, Time.time);
+            if (m_Heat.Count > 256)
+            {
+                // Forget the faintest cells.
+                var faint = new List<Vector2Int>();
+                foreach (var key in m_Heat.Keys)
+                {
+                    if (HeatAt(key) < 0.5f)
+                    {
+                        faint.Add(key);
+                    }
+                }
+                foreach (var key in faint)
+                {
+                    m_Heat.Remove(key);
+                }
+            }
+        }
+
+        // Far from everyone he speeds up, so one hunter is never stranded on the far side of a massive map.
+        private void UpdateCatchUp()
+        {
+            var nearest = float.MaxValue;
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                if (client.PlayerObject != null && client.PlayerObject.TryGetComponent<PlayerController>(out var player) && !IsSafe(player))
+                {
+                    nearest = Mathf.Min(nearest, FlatDistance(transform.position, player.transform.position));
+                }
+            }
+            m_CatchUp = nearest == float.MaxValue ? 1f
+                : Mathf.Lerp(1f, m_CatchUpMax, Mathf.InverseLerp(m_CatchUpFrom, m_CatchUpAt, nearest));
+            if (!m_Agent.enabled)
+            {
+                return;
+            }
+            var state = m_State.Value;
+            if (state == GroundskeeperState.Patrol)
+            {
+                m_Agent.speed = PatrolSpeed * m_CatchUp;
+            }
+            else if (state == GroundskeeperState.Investigate)
+            {
+                m_Agent.speed = InvestigateSpeed * m_CatchUp;
+            }
+        }
 
         /// <summary>Host only: who he's chasing, or null.</summary>
         public PlayerController Target => m_Target;
@@ -224,6 +335,7 @@ namespace PottersField.Gameplay
             {
                 m_NextPerception = Time.time + m_PerceptionInterval;
                 Perceive();
+                UpdateCatchUp();
             }
 
             switch (m_State.Value)
@@ -297,6 +409,9 @@ namespace PottersField.Gameplay
             // At night he hunts: often heads for somewhere near a player, without knowing exactly where.
             // By day he sometimes does too, so one keeper stays a threat on a big map.
             var hunted = UnityEngine.Random.value < (IsNight ? m_NightHuntChance : m_DayHuntChance) ? PickHuntedPlayer() : null;
+            // Otherwise he often drifts towards wherever the team has been loudest lately.
+            var hotSpot = default(Vector3);
+            var drift = hunted == null && UnityEngine.Random.value < m_DriftChance && TryGetHotSpot(out hotSpot, out var heat) && heat >= m_MinHeat;
             var area = PatrolArea;
             for (var i = 0; i < 12; i++)
             {
@@ -307,6 +422,11 @@ namespace PottersField.Gameplay
                 {
                     var near = UnityEngine.Random.insideUnitCircle * m_HuntSpread;
                     probe = new Vector3(hunted.transform.position.x + near.x, 0f, hunted.transform.position.z + near.y);
+                }
+                else if (drift)
+                {
+                    var near = UnityEngine.Random.insideUnitCircle * m_DriftSpread;
+                    probe = new Vector3(hotSpot.x + near.x, 0f, hotSpot.z + near.y);
                 }
                 if (TryReach(probe, out var point, out var goal, out var leg))
                 {
@@ -320,17 +440,35 @@ namespace PottersField.Gameplay
 
         private PlayerController PickHuntedPlayer()
         {
-            PlayerController pick = null;
-            var seen = 0;
+            // He prefers isolated players: weighted by how far each is from their nearest teammate.
+            var players = new List<PlayerController>();
             foreach (var client in NetworkManager.ConnectedClientsList)
             {
-                if (client.PlayerObject == null || !client.PlayerObject.TryGetComponent<PlayerController>(out var player) || IsSafe(player))
+                if (client.PlayerObject != null && client.PlayerObject.TryGetComponent<PlayerController>(out var player) && !IsSafe(player))
                 {
-                    continue;
+                    players.Add(player);
                 }
-                // Reservoir pick: each player outside the shed equally likely.
-                seen++;
-                if (UnityEngine.Random.Range(0, seen) == 0)
+            }
+            PlayerController pick = null;
+            var total = 0f;
+            foreach (var player in players)
+            {
+                var alone = 0f;
+                var nearest = float.MaxValue;
+                foreach (var other in players)
+                {
+                    if (other != player)
+                    {
+                        nearest = Mathf.Min(nearest, FlatDistance(player.transform.position, other.transform.position));
+                    }
+                }
+                if (nearest < float.MaxValue)
+                {
+                    alone = Mathf.Min(nearest, 200f);
+                }
+                var weight = 1f + alone * m_IsolationWeight;
+                total += weight;
+                if (UnityEngine.Random.value * total < weight)
                 {
                     pick = player;
                 }
@@ -395,12 +533,15 @@ namespace PottersField.Gameplay
 
         private void OnHeard(Vector3 position, float amount)
         {
+            Remember(position, amount);
             var state = m_State.Value;
             if (state != GroundskeeperState.Patrol && state != GroundskeeperState.Investigate)
             {
                 return;
             }
-            if (FlatDistance(transform.position, position) <= HearRadius)
+            // Louder noises carry further: a digging machine is heard much farther off than a shovel.
+            var scale = Mathf.Clamp(Mathf.Sqrt(amount / m_LoudnessRef), 1f, m_MaxHearScale);
+            if (FlatDistance(transform.position, position) <= HearRadius * scale)
             {
                 StartInvestigate(position);
             }
@@ -427,7 +568,7 @@ namespace PottersField.Gameplay
             m_OnLeg = leg;
             m_LookingAround = false;
             m_Agent.isStopped = false;
-            m_Agent.speed = InvestigateSpeed;
+            m_Agent.speed = InvestigateSpeed * m_CatchUp;
             m_Agent.SetDestination(point);
             SetState(GroundskeeperState.Investigate);
         }
