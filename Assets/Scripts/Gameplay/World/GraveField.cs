@@ -6,12 +6,13 @@ using UnityEngine;
 namespace PottersField.Gameplay
 {
     /// <summary>
-    /// Lays out one district of graves from a seed. The host picks the seed; it reaches every player through a
-    /// NetworkVariable (late joiners included), and each machine builds the same field locally, so no grave is
-    /// sent over the network. Graves are rows of plots grouped into sections, split by aisles, with gaps, leaning
-    /// markers and a mix of headstones, crosses and stakes.
-    /// It also owns each grave's state (<see cref="GraveState"/>: depth dug, then what it held once open) as one
-    /// synced list indexed by grave id, written only by the host. Players ask the host to strike through
+    /// Generates the cemetery from a seed and builds its graves. The host picks the seed; it reaches every player
+    /// through a NetworkVariable (late joiners included), and each machine generates the same
+    /// <see cref="CemeteryLayout"/> locally (districts, paths, graves, cover, landmarks, safe zones), so no grave is
+    /// sent over the network. <see cref="CemeteryBuilder"/> builds the rest of the scenery from the same layout.
+    /// It also owns each grave's state (<see cref="GraveState"/>: depth dug, then what it held once open). Only
+    /// graves that have changed are synced (<see cref="GraveRecord"/>), written only by the host, so a late joiner
+    /// gets a few bytes per dug grave however big the map is. Players ask the host to strike through
     /// <see cref="Digger"/> and to take loot through <see cref="PlayerLoot"/>. Contents are rolled by the host
     /// only when a grave opens, from the run seed, so clients can't know them early and a save needs only the seed.
     /// </summary>
@@ -22,15 +23,8 @@ namespace PottersField.Gameplay
         private struct Variant
         {
             public Grave Prefab;
+            [Tooltip("Used only by a district style with no variant weights of its own.")]
             [Min(0f)] public float Weight;
-        }
-
-        [Serializable]
-        private struct Clearing
-        {
-            [Tooltip("World position kept free of graves (the spawn area, a structure).")]
-            public Vector3 Center;
-            [Min(0f)] public float Radius;
         }
 
         [Header("Seed")]
@@ -38,30 +32,11 @@ namespace PottersField.Gameplay
         [SerializeField] private int m_FixedSeed;
 
         [Header("Graves")]
+        [Tooltip("Grave prefabs. Each district style weights them in this order (see Cemetery below).")]
         [SerializeField] private Variant[] m_Variants;
 
-        [Header("Layout (local space; rows run along X, head ends face +Z)")]
-        [SerializeField] private Vector2 m_Size = new(44f, 30f);
-        [SerializeField, Min(0.5f)] private float m_ColumnSpacing = 1.8f;
-        [SerializeField, Min(0.5f)] private float m_RowSpacing = 3.2f;
-        [Tooltip("Graves per section, side by side, before an aisle.")]
-        [SerializeField, Min(1)] private int m_SectionColumns = 6;
-        [SerializeField, Min(0f)] private float m_AisleWidth = 2.4f;
-
-        [Header("Disorder")]
-        [Tooltip("Chance that a plot in a row is left empty.")]
-        [SerializeField, Range(0f, 1f)] private float m_GapChance = 0.14f;
-        [Tooltip("Chance that a whole row of a section is missing.")]
-        [SerializeField, Range(0f, 1f)] private float m_MissingRowChance = 0.06f;
-        [Tooltip("How far a section's row can slide sideways, in plots.")]
-        [SerializeField, Range(0f, 0.5f)] private float m_RowShift = 0.35f;
-        [SerializeField, Min(0f)] private float m_PositionJitter = 0.18f;
-        [SerializeField, Range(0f, 30f)] private float m_YawJitter = 7f;
-        [SerializeField, Range(0f, 1f)] private float m_LeanChance = 0.35f;
-        [SerializeField, Range(0f, 30f)] private float m_MaxLean = 11f;
-
-        [Header("Keep clear")]
-        [SerializeField] private Clearing[] m_Clearings;
+        [Header("Cemetery")]
+        [SerializeField] private CemeterySettings m_Cemetery = new();
 
         [Header("Digging")]
         [Tooltip("Depth to open a grave, in shovel work. Each strike digs the team's shovel power (TeamBank): 3 with the starting shovel, so 10 strikes.")]
@@ -71,7 +46,7 @@ namespace PottersField.Gameplay
         [SerializeField, Min(1)] private int m_SprayCount = 14;
         [SerializeField, Range(0f, 1f)] private float m_ThunkVolume = 0.8f;
 
-        [Header("Contents (one district for now; tune in playtests)")]
+        [Header("Contents (one table for every district for now; tune in playtests)")]
         [SerializeField, Min(0f)] private float m_EmptyWeight = 35f;
         [SerializeField, Min(0f)] private float m_ValuablesWeight = 40f;
         [SerializeField, Min(0f)] private float m_BonesWeight = 25f;
@@ -81,7 +56,10 @@ namespace PottersField.Gameplay
         [SerializeField] private Vector2Int m_BonesCount = new(1, 4);
 
         private readonly NetworkVariable<int> m_Seed = new();
-        private NetworkList<GraveState> m_States;
+        // Only graves that have changed, in the order they first changed. Untouched graves are default.
+        private NetworkList<GraveRecord> m_Records;
+        private GraveState[] m_Local = Array.Empty<GraveState>();
+        private readonly Dictionary<int, int> m_RecordIndex = new(); // host: grave id -> index in m_Records
         private AudioClip m_Thunk;
         private readonly List<Grave> m_Graves = new();
         private Transform m_Root;
@@ -95,10 +73,18 @@ namespace PottersField.Gameplay
 
         public bool IsBuilt => m_BuiltSeed != 0;
 
+        /// <summary>The generated map for the current seed, or null before it's built.</summary>
+        public CemeteryLayout Layout { get; private set; }
+
+        public CemeterySettings Cemetery => m_Cemetery;
+
         /// <summary>Raised on every machine once the field has been built (or rebuilt for a new seed).</summary>
         public event Action Built;
 
         public int DepthToOpen => m_DepthToOpen;
+
+        /// <summary>How many graves have been touched (the size of the synced list).</summary>
+        public int ChangedGraveCount => m_Records.Count;
 
         /// <summary>Raised on every machine when a grave's state changes (grave id).</summary>
         public event Action<int> GraveChanged;
@@ -109,10 +95,14 @@ namespace PottersField.Gameplay
         /// <summary>Host only: a grave was dug open (grave id, client who landed the last strike).</summary>
         public event Action<int, ulong> Opened;
 
+        /// <summary>The district a grave lies in.</summary>
+        public District GetDistrict(int graveId) =>
+            Layout != null && graveId >= 0 && graveId < Layout.Graves.Count ? Layout.Graves[graveId].District : District.PauperWoods;
+
         private void Awake()
         {
             // NetworkList must be created in Awake, not at declaration.
-            m_States = new NetworkList<GraveState>();
+            m_Records = new NetworkList<GraveRecord>();
         }
 
         public override void OnNetworkSpawn()
@@ -122,14 +112,14 @@ namespace PottersField.Gameplay
                 m_Seed.Value = m_FixedSeed != 0 ? m_FixedSeed : PickSeed();
             }
             m_Seed.OnValueChanged += OnSeedChanged;
-            m_States.OnListChanged += OnStatesChanged;
+            m_Records.OnListChanged += OnRecordsChanged;
             Build(m_Seed.Value);
         }
 
         public override void OnNetworkDespawn()
         {
             m_Seed.OnValueChanged -= OnSeedChanged;
-            m_States.OnListChanged -= OnStatesChanged;
+            m_Records.OnListChanged -= OnRecordsChanged;
         }
 
         public override void OnDestroy()
@@ -144,9 +134,24 @@ namespace PottersField.Gameplay
         private void OnSeedChanged(int previous, int current) => Build(current);
 
         public GraveState GetState(int graveId) =>
-            graveId >= 0 && graveId < m_States.Count ? m_States[graveId] : default;
+            graveId >= 0 && graveId < m_Local.Length ? m_Local[graveId] : default;
 
         public bool IsOpen(int graveId) => GetState(graveId).Depth >= m_DepthToOpen;
+
+        // Host only. The list's change event updates m_Local and the grave on every machine, this one included.
+        private void SetState(int graveId, GraveState state)
+        {
+            var record = new GraveRecord { Id = graveId, State = state };
+            if (m_RecordIndex.TryGetValue(graveId, out var index))
+            {
+                m_Records[index] = record;
+            }
+            else
+            {
+                m_RecordIndex.Add(graveId, m_Records.Count);
+                m_Records.Add(record);
+            }
+        }
 
         /// <summary>
         /// Host only. Lands one strike of <paramref name="power"/> depth on a grave if the striker is close enough
@@ -158,7 +163,7 @@ namespace PottersField.Gameplay
             {
                 return false;
             }
-            var state = m_States[graveId];
+            var state = GetState(graveId);
             if (state.Depth >= m_DepthToOpen)
             {
                 return false;
@@ -170,7 +175,7 @@ namespace PottersField.Gameplay
             {
                 RollContents(graveId, ref state);
             }
-            m_States[graveId] = state;
+            SetState(graveId, state);
             StrikeEffectsRpc(graveId, strikerId, RpcTarget.Not(strikerId, RpcTargetUse.Temp));
             Struck?.Invoke(graveId, strikerId);
             if (opened)
@@ -191,7 +196,7 @@ namespace PottersField.Gameplay
             {
                 return false;
             }
-            var state = m_States[graveId];
+            var state = GetState(graveId);
             if (state.Depth < m_DepthToOpen || !state.HasLoot)
             {
                 return false;
@@ -199,13 +204,13 @@ namespace PottersField.Gameplay
             loot = state.Loot;
             amount = state.Amount;
             state.Amount = 0;
-            m_States[graveId] = state;
+            SetState(graveId, state);
             return true;
         }
 
         private bool InReach(int graveId, Vector3 position, float maxDistance)
         {
-            if (graveId < 0 || graveId >= m_Graves.Count || graveId >= m_States.Count)
+            if (graveId < 0 || graveId >= m_Graves.Count)
             {
                 return false;
             }
@@ -269,12 +274,35 @@ namespace PottersField.Gameplay
             AudioSource.PlayClipAtPoint(m_Thunk, position, m_ThunkVolume);
         }
 
-        private void OnStatesChanged(NetworkListEvent<GraveState> change)
+        private void OnRecordsChanged(NetworkListEvent<GraveRecord> change)
         {
-            if (change.Type == NetworkListEvent<GraveState>.EventType.Value && change.Index < m_Graves.Count)
+            switch (change.Type)
             {
-                ApplyState(change.Index);
-                return;
+                case NetworkListEvent<GraveRecord>.EventType.Add:
+                case NetworkListEvent<GraveRecord>.EventType.Insert:
+                case NetworkListEvent<GraveRecord>.EventType.Value:
+                    var id = change.Value.Id;
+                    if (id >= 0 && id < m_Local.Length)
+                    {
+                        m_Local[id] = change.Value.State;
+                        ApplyState(id);
+                    }
+                    break;
+                default:
+                    ResyncAll();
+                    break;
+            }
+        }
+
+        private void ResyncAll()
+        {
+            Array.Clear(m_Local, 0, m_Local.Length);
+            foreach (var record in m_Records)
+            {
+                if (record.Id >= 0 && record.Id < m_Local.Length)
+                {
+                    m_Local[record.Id] = record.State;
+                }
             }
             for (var i = 0; i < m_Graves.Count; i++)
             {
@@ -325,128 +353,45 @@ namespace PottersField.Gameplay
             }
 
             Clear();
+            if (m_Variants == null || m_Variants.Length == 0)
+            {
+                Debug.LogWarning("[GraveField] No grave variants; nothing built.", this);
+                return;
+            }
+            Layout = CemeteryLayout.Generate(seed, m_Cemetery, m_Variants.Length);
             m_Root = new GameObject("Graves").transform;
             m_Root.SetParent(transform, false);
 
-            var totalWeight = 0f;
-            foreach (var variant in m_Variants)
+            foreach (var spot in Layout.Graves)
             {
-                if (variant.Prefab != null)
+                var prefab = m_Variants[Mathf.Min(spot.Variant, m_Variants.Length - 1)].Prefab;
+                var grave = Instantiate(prefab, spot.Position, Quaternion.Euler(0f, spot.Yaw, 0f), m_Root);
+                grave.name = $"Grave_{m_Graves.Count:0000}";
+                grave.Init(m_Graves.Count);
+                if (spot.Leans && grave.Marker != null)
                 {
-                    totalWeight += variant.Weight;
+                    grave.Marker.localRotation = Quaternion.Euler(spot.Lean) * grave.Marker.localRotation;
                 }
-            }
-            if (totalWeight <= 0f)
-            {
-                Debug.LogWarning("[GraveField] No grave variants with weight; nothing built.", this);
-                return;
-            }
-
-            var rng = new SeededRandom(seed);
-            var sectionWidth = m_SectionColumns * m_ColumnSpacing;
-            var sections = Mathf.Max(1, Mathf.FloorToInt((m_Size.x + m_AisleWidth) / (sectionWidth + m_AisleWidth)));
-            var rows = Mathf.Max(1, Mathf.FloorToInt(m_Size.y / m_RowSpacing));
-            var usedWidth = sections * sectionWidth + (sections - 1) * m_AisleWidth;
-            var startX = -usedWidth * 0.5f;
-            var startZ = -rows * m_RowSpacing * 0.5f;
-
-            for (var row = 0; row < rows; row++)
-            {
-                var z = startZ + (row + 0.5f) * m_RowSpacing;
-                for (var section = 0; section < sections; section++)
-                {
-                    var sectionX = startX + section * (sectionWidth + m_AisleWidth);
-                    // Rolled for every section-row, used or not, so the stream stays in step everywhere.
-                    var shift = rng.Range(-m_RowShift, m_RowShift) * m_ColumnSpacing;
-                    var rowMissing = rng.Chance(m_MissingRowChance);
-
-                    for (var column = 0; column < m_SectionColumns; column++)
-                    {
-                        var x = sectionX + (column + 0.5f) * m_ColumnSpacing + shift;
-                        var offset = new Vector3(rng.Range(-1f, 1f), 0f, rng.Range(-1f, 1f)) * m_PositionJitter;
-                        var yaw = rng.Range(-m_YawJitter, m_YawJitter);
-                        var leans = rng.Chance(m_LeanChance);
-                        var lean = new Vector3(rng.Range(-m_MaxLean, m_MaxLean), 0f, rng.Range(-m_MaxLean, m_MaxLean) * 0.5f);
-                        var gap = rng.Chance(m_GapChance);
-                        var pick = rng.Value * totalWeight;
-
-                        if (rowMissing || gap)
-                        {
-                            continue;
-                        }
-
-                        var position = transform.TransformPoint(new Vector3(x, 0f, z) + offset);
-                        if (InClearing(position))
-                        {
-                            continue;
-                        }
-
-                        var prefab = PickVariant(pick);
-                        var rotation = transform.rotation * Quaternion.Euler(0f, yaw, 0f);
-                        var grave = Instantiate(prefab, position, rotation, m_Root);
-                        grave.name = $"Grave_{m_Graves.Count:000}";
-                        grave.Init(m_Graves.Count);
-                        if (leans && grave.Marker != null)
-                        {
-                            grave.Marker.localRotation = Quaternion.Euler(lean) * grave.Marker.localRotation;
-                        }
-                        m_Graves.Add(grave);
-                    }
-                }
+                m_Graves.Add(grave);
             }
 
             m_BuiltSeed = seed;
+            m_Local = new GraveState[m_Graves.Count];
             if (IsServer)
             {
-                m_States.Clear();
-                for (var i = 0; i < m_Graves.Count; i++)
-                {
-                    m_States.Add(default);
-                }
+                // A new seed is a new run: nothing dug yet.
+                m_Records.Clear();
+                m_RecordIndex.Clear();
             }
-            for (var i = 0; i < m_Graves.Count; i++)
-            {
-                ApplyState(i);
-            }
+            ResyncAll();
             Built?.Invoke();
-        }
-
-        private Grave PickVariant(float pick)
-        {
-            Grave last = null;
-            foreach (var variant in m_Variants)
-            {
-                if (variant.Prefab == null)
-                {
-                    continue;
-                }
-                last = variant.Prefab;
-                if (pick < variant.Weight)
-                {
-                    return variant.Prefab;
-                }
-                pick -= variant.Weight;
-            }
-            return last;
-        }
-
-        private bool InClearing(Vector3 position)
-        {
-            foreach (var clearing in m_Clearings)
-            {
-                var d = new Vector2(position.x - clearing.Center.x, position.z - clearing.Center.z);
-                if (d.sqrMagnitude < clearing.Radius * clearing.Radius)
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         private void Clear()
         {
             m_Graves.Clear();
             m_BuiltSeed = 0;
+            Layout = null;
             if (m_Root != null)
             {
                 Destroy(m_Root.gameObject);
@@ -457,17 +402,11 @@ namespace PottersField.Gameplay
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = new Color(0.79f, 0.6f, 0.24f, 0.8f);
-            Gizmos.matrix = transform.localToWorldMatrix;
-            Gizmos.DrawWireCube(Vector3.zero, new Vector3(m_Size.x, 0.1f, m_Size.y));
-            Gizmos.matrix = Matrix4x4.identity;
-            if (m_Clearings == null)
-            {
-                return;
-            }
+            Gizmos.DrawWireCube(Vector3.zero, new Vector3(m_Cemetery.Size, 0.1f, m_Cemetery.Size));
             Gizmos.color = new Color(0.71f, 0.33f, 0.25f, 0.8f);
-            foreach (var clearing in m_Clearings)
+            foreach (var clear in m_Cemetery.KeepClear)
             {
-                Gizmos.DrawWireSphere(clearing.Center, clearing.Radius);
+                Gizmos.DrawWireSphere(clear.Center, clear.Radius);
             }
         }
     }

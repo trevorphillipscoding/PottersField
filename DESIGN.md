@@ -1,7 +1,8 @@
 # Potter's Field — Design Document (v1, locked 2026-12-10)
 
 ## 1. Overview
-- **Genre:** Co-op horror chore / incremental game
+- **Genre:** Co-op **incremental** digging game first, horror game second (in the spirit of Moon Sweepers: start with a rusty shovel, end up tearing through the cemetery with machines). The hook stays: you dig for your own body while the Groundskeeper hunts you.
+- **Priorities:** the upgrade/progression loop is the main goal; horror supports it. Build and tune **all of the gameplay in greybox before any work on the look** (PS1 shader, real assets, sound polish).
 - **Players:** 1–4 (solo fully supported)
 - **Perspective:** First-person 3D
 - **Visual style:** Low-poly PS1-era horror (grain, fog, chunky models, vertex wobble)
@@ -19,7 +20,7 @@
 
 ## 3. World
 - **Procedurally generated, bounded.** New seed, layout, and shared-grave location every run.
-- Large but finite map with a natural edge (fence line, cliffs, dense treeline). Not endless.
+- **Massive** but finite map with a natural edge (fence line, cliffs, dense treeline). Not endless. (Milestone 1's small field is a test bed only.)
 - **All districts open from the start.** No locked/unlockable areas (locks would imply where the grave is).
 - **Districts** mixed throughout the map:
 
@@ -202,3 +203,34 @@ Leave the shed → dig graves → collect valuables / bones / occasional memory 
 **Out of scope for M1:** buried-alive rescue, voice chat, altar and bones powers, clues/memories/subtitles, districts beyond one, saving, Steam Cloud, PS1 shader, real assets.
 
 **Done when:** two players can join, dig together, bank loot, buy the shovel upgrade, and get hunted down by the Groundskeeper — and it's already a little fun.
+
+**Result (2026-12-11):** all ten tasks built and verified in Multiplayer Play Mode, merged to `main` (`804143d`). Play-test verdict: the concept holds (dig for your body while being chased); nothing to change until the rest of the game exists.
+
+## 18. Milestone 2 — The incremental spine, at full scale (draft)
+
+**Goal:** turn the slice into an incremental game. A run should climb from a rusty shovel to machines across a massive, multi-district cemetery, with every purchase making you visibly faster and greedier, and the Groundskeeper still a threat the whole way. **Greybox only**: no art, shader or sound polish (see §1 priorities).
+
+**Tasks:**
+1. **Massive seeded map.** Generate the full bounded cemetery from the seed: a natural edge, the three districts mixed across it (pauper woods, rich row, mass trenches) with their own grave density, layout and cover, greybox landmarks, the shed, and a few extra safe zones (chapel, crypt). Starting target: about 500 × 500 m and several thousand graves (tunable; §14). Status: built. `CemeteryLayout` generates the whole map from the seed as plain data in about 0.1 s, identically on every machine: a 500 × 500 m square around the shed, split into 36 districts (cells around jittered centres) with 3 m gravel paths along their borders; the kinds are dealt from a shuffled deck so every map has the same mix (14 pauper woods, 9 rich row, 13 mass trenches). Pauper woods: graves scattered at random among dense trees and bushes. Rich row: wide tidy rows of headstones and tall stones with mausoleums, obelisks and angel statues. Mass trenches: long double trenches of stakes and unmarked graves on open earth. About 6,500–7,000 graves, 3,000 trees, 800 bushes and 90 monuments per map. Ten landmarks (all seven kinds before any repeats: weeping angel, birch grove, chapel ruin, dead oak, well, bell tower, great obelisk), at least 60 m apart. Three safe zones (chapel, crypt, ossuary) 130–200 m out, doors facing the middle, each with a warm lamp; the Groundskeeper can't walk in and ignores anyone inside (`SafeZone`). A stone boundary wall with a treeline inside and out. `CemeteryBuilder` builds the scenery from greybox primitives (static-batched) and paints the ground with the district map (districts, paths, shed clearing, safe-zone plazas), a texture the shed map can reuse. Settings for all of it are on GraveField (Cemetery). Pulled forward from task 2 because the full map couldn't work without them: only dug graves are synced (the old one-entry-per-grave list would have overflowed the transport's 6 KB message limit), the NavMesh bakes in the background (about 0.5 s), and the Groundskeeper travels long distances in legs (path searches run out on a map this size), patrols the whole map, and heads near a player for 35% of patrol points by day. Verified in Multiplayer Play Mode: host and client build identical maps (grave and prop hashes match); a client joining after the host dug 3 graves gets exactly those 3, and digs either way show on both; a client's real strike requests dig on the host; a 307 m alarm brings him across the map in two legs; the whole map is walkable for him (2,209/2,209 samples) except inside safe zones; a player inside the chapel counts as safe; about 180–300 fps in the Editor with everything built. Not yet: graves are all built as objects (about 33,000 renderers), so task 2's streaming still matters on slower PCs; loot doesn't vary by district yet (task 3).
+2. **Scale the tech to match.** Graves become data first: only chunks near a player are built as objects (pooled), far ones are cheap or culled. Sync stays "seed + what's changed", with only dug graves sent, so late joiners stay fast. The NavMesh bakes in tiles, asynchronously, around the map. Target: smooth with 4 players and the Groundskeeper spread across the map.
+3. **Economy as data.** Every tool, upgrade, price and effect lives in data assets (one catalog), not code, so the whole upgrade curve can be tuned without programming. Loot value scales by district (rich row pays most, pauper woods gives most bones, trenches dig fastest).
+4. **The fence's shop.** Replace the one-item counter with a real shop screen at the fence: categories, tiers, prices, what's owned and what's next, bought from the team bank, applying to the whole team.
+5. **Digging ladder.** Several shovel tiers, then **hold-to-dig** (auto-swing), then pickaxe/spade tiers: each tier fewer strikes and its own noise.
+6. **Carrying and hauling (soft cap).** No hard limit: the more you carry, the slower you move and the louder you are. Upgrades (bigger sack, then a wheelbarrow you push) raise how much you can carry before it bites, so greed is always a choice, never a wall.
+7. **Drop boxes and the skeleton coachman.** Like Moon Sweepers' stations: besides the shed, each outlying safe zone (chapel, crypt, ossuary…) has a **drop box** that banks loot into the team pool. Travel is a hired **skeleton coachman** with a hearse cart, a ghoulish taxi paid in **bones** (so bones matter before the altar exists): ride between drop boxes for a small fare, or pay more to summon him to where you stand. The cart is fast but loud (noise), so it can pull the Groundskeeper; you can hop off any time. Movement upgrades come on top.
+8. **Machines.** Multi-grave tools: the backhoe opens several graves at once and is very loud. This is the "end of the incremental curve" power fantasy.
+9. **Finders.** Metal detector (beeps near valuables) and radar (marks graves as empty without digging), so late-game play becomes choosing *which* graves are worth it.
+10. **Lantern and darkness.** The lantern becomes a real item: you need it to see at night, and turning it off is how you hide (§8). Upgrades for brightness and battery.
+11. **The Groundskeeper at scale.** One hunter on a massive map has to stay relevant: he drifts towards the team's activity and the loudest noise, moves faster when far from everyone, and every tool's noise feeds him. Night still makes him hunt.
+12. **The shed map (basic).** A map in the shed showing districts, landmarks, safe zones and what's been dug, so a big map is readable. (Clue shading comes in Milestone 3.)
+13. **Tuning tools.** A host-only debug panel (give money, unlock tiers, skip day/night, teleport, toggle the Groundskeeper) and a run summary (loot per minute, time to each upgrade), so the curve can be tuned by playing.
+
+**Done when:** in a greybox run, two players go from a rusty shovel to the backhoe across the full-size map in a tuned first pass of the upgrade curve; every upgrade feels like a jump; trips home and the Groundskeeper keep forcing decisions; and it runs smoothly.
+
+**Decided 2026-12-11:** banking follows Moon Sweepers' stations (the shed plus drop boxes at outlying safe zones, with paid travel between them); carry limit is a soft cap; travel is the bone-paid skeleton coachman (the user's idea).
+
+## 19. Later milestones (outline, to be detailed one at a time)
+- **Milestone 3 — The hunt for your grave:** memory items and typewriter subtitles, clue-driven shed map shading, landmarks referenced by clues, the shared grave and the ending, Groundskeeper escalation per clue, nights and a day count as the run's rhythm. After this the game is completable.
+- **Milestone 4 — Horror and co-op depth:** buried alive and teammate rescue, the altar and bone powers (sense, slow, ward, glimpse, stun, dead diggers as automation), grave events, the Groundskeeper preferring isolated players and faking noises, proximity voice feeding the noise meter, radios.
+- **Milestone 5 — Persistence:** autosave at dawn, save slots, Steam Cloud, drop-in at dawn, settings.
+- **Milestone 6 — The look:** PS1 shader, Asset Store art, audio, atmosphere, UI pass. Only once gameplay is complete and tuned.

@@ -876,6 +876,7 @@ GameObject:
   m_Component:
   - component: {fileID: 7044610812995080403}
   - component: {fileID: 8695381148201504987}
+  - component: {fileID: 3145359795376018911}
   m_Layer: 0
   m_Name: Plot
   m_TagString: Untagged
@@ -923,6 +924,26 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.9, y: 0.1, z: 1.9}
   m_Center: {x: 0, y: 0.05, z: 0}
+--- !u!114 &3145359795376018911
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7200126251316841461}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1e3fdca004f2d45fe8abbed571a8abd5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshModifier
+  m_SerializedVersion: 0
+  m_OverrideArea: 0
+  m_Area: 0
+  m_OverrideGenerateLinks: 0
+  m_GenerateLinks: 0
+  m_IgnoreFromBuild: 1
+  m_ApplyToChildren: 0
+  m_AffectedAgents: ffffffffi
 --- !u!1 &7878755295124412491
 GameObject:
   m_ObjectHideFlags: 0

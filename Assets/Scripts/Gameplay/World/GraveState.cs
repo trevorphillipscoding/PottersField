@@ -13,8 +13,8 @@ namespace PottersField.Gameplay
     }
 
     /// <summary>
-    /// The synced state of one grave, kept by the host in <see cref="GraveField"/>'s list by grave id.
-    /// Three bytes, so the whole field costs a few hundred bytes for a late joiner.
+    /// The state of one grave. Untouched graves are all default, so <see cref="GraveField"/> syncs only the
+    /// graves that have changed (<see cref="GraveRecord"/>): a late joiner gets a few bytes per dug grave.
     /// </summary>
     public struct GraveState : INetworkSerializeByMemcpy, IEquatable<GraveState>
     {
@@ -34,5 +34,18 @@ namespace PottersField.Gameplay
         public override bool Equals(object obj) => obj is GraveState other && Equals(other);
 
         public override int GetHashCode() => Depth | ((int)Loot << 8) | (Amount << 16);
+    }
+
+    /// <summary>One changed grave in <see cref="GraveField"/>'s synced list: its id and its state.</summary>
+    public struct GraveRecord : INetworkSerializeByMemcpy, IEquatable<GraveRecord>
+    {
+        public int Id;
+        public GraveState State;
+
+        public bool Equals(GraveRecord other) => Id == other.Id && State.Equals(other.State);
+
+        public override bool Equals(object obj) => obj is GraveRecord other && Equals(other);
+
+        public override int GetHashCode() => Id * 397 ^ State.GetHashCode();
     }
 }

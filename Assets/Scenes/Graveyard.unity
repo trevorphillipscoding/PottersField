@@ -669,6 +669,7 @@ MonoBehaviour:
   m_Spawner: {fileID: 1296400099}
   m_SackPrefab: {fileID: 3355526580600972471, guid: 284467169d299624bac87c8a4dde5b55, type: 3}
   m_DayNight: {fileID: 887066902}
+  m_Field: {fileID: 1089374685}
   m_Eye: {fileID: 1865231516}
   m_Lantern: {fileID: 1247275431}
   m_CalmLight: {r: 1, g: 0.78, b: 0.45, a: 1}
@@ -699,6 +700,7 @@ MonoBehaviour:
   m_NightHearRadius: 22
   m_NightHearing: 1.8
   m_NightHuntChance: 0.6
+  m_DayHuntChance: 0.35
   m_HuntSpread: 7
 --- !u!136 &318352390
 CapsuleCollider:
@@ -2405,7 +2407,7 @@ Transform:
   m_GameObject: {fileID: 1089374682}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 14}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -2437,23 +2439,112 @@ MonoBehaviour:
     Weight: 1
   - Prefab: {fileID: 277188408223702386, guid: e93c0c2b28e630b42a1b986bfc15570f, type: 3}
     Weight: 1
-  m_Size: {x: 44, y: 30}
-  m_ColumnSpacing: 1.8
-  m_RowSpacing: 3.2
-  m_SectionColumns: 6
-  m_AisleWidth: 2.4
-  m_GapChance: 0.14
-  m_MissingRowChance: 0.06
-  m_RowShift: 0.35
-  m_PositionJitter: 0.18
-  m_YawJitter: 7
-  m_LeanChance: 0.35
-  m_MaxLean: 11
-  m_Clearings:
-  - Center: {x: 0, y: 0, z: -4}
-    Radius: 6
-  - Center: {x: 6, y: 0, z: 3}
-    Radius: 3.5
+  m_Cemetery:
+    Size: 500
+    EdgeBand: 14
+    OutsideMargin: 40
+    DistrictSize: 85
+    DistrictJitter: 0.38
+    PathWidth: 3
+    EdgeTreeDensity: 6
+    OuterTreeDensity: 1.2
+    KeepClear:
+    - Center: {x: 0, y: 0, z: -6}
+      Radius: 14
+    - Center: {x: 6, y: 0, z: 3}
+      Radius: 3.5
+    PauperWoods:
+      Share: 4
+      Scatter: 1
+      ColumnSpacing: 1.8
+      RowSpacing: 3.2
+      SectionColumns: 6
+      AisleWidth: 2.4
+      BlockRows: 4
+      BlockGap: 3
+      GapChance: 0.14
+      MissingRowChance: 0.06
+      RowShift: 0.35
+      ScatterDensity: 2.4
+      ScatterSpacing: 2.4
+      PositionJitter: 0
+      YawJitter: 35
+      LeanChance: 0.55
+      MaxLean: 16
+      MaxAngle: 90
+      TreeDensity: 3
+      BushDensity: 1.5
+      Mausoleums: {x: 0, y: 0}
+      Monuments: {x: 0, y: 0}
+      VariantWeights:
+      - 1
+      - 3
+      - 4
+      - 0
+      - 3
+    RichRow:
+      Share: 2.5
+      Scatter: 0
+      ColumnSpacing: 3.2
+      RowSpacing: 4.6
+      SectionColumns: 4
+      AisleWidth: 3.5
+      BlockRows: 3
+      BlockGap: 3.5
+      GapChance: 0.12
+      MissingRowChance: 0.04
+      RowShift: 0.1
+      ScatterDensity: 2.5
+      ScatterSpacing: 2.4
+      PositionJitter: 0.08
+      YawJitter: 3
+      LeanChance: 0.12
+      MaxLean: 6
+      MaxAngle: 15
+      TreeDensity: 0.25
+      BushDensity: 0
+      Mausoleums: {x: 2, y: 4}
+      Monuments: {x: 5, y: 9}
+      VariantWeights:
+      - 5
+      - 0
+      - 1
+      - 4
+      - 0
+    MassTrenches:
+      Share: 3.5
+      Scatter: 0
+      ColumnSpacing: 1.6
+      RowSpacing: 2.2
+      SectionColumns: 30
+      AisleWidth: 4
+      BlockRows: 2
+      BlockGap: 14
+      GapChance: 0.08
+      MissingRowChance: 0.25
+      RowShift: 0.5
+      ScatterDensity: 2.5
+      ScatterSpacing: 2.4
+      PositionJitter: 0.22
+      YawJitter: 6
+      LeanChance: 0.45
+      MaxLean: 14
+      MaxAngle: 25
+      TreeDensity: 0
+      BushDensity: 0
+      Mausoleums: {x: 0, y: 0}
+      Monuments: {x: 0, y: 0}
+      VariantWeights:
+      - 0.5
+      - 3
+      - 1
+      - 0
+      - 5
+    Landmarks: 10
+    LandmarkSpacing: 60
+    SafeZones: 3
+    SafeZoneDistance: {x: 130, y: 200}
+    SafeZoneClear: 13
   m_DepthToOpen: 30
   m_DirtSpray: {fileID: 1484502251}
   m_SprayCount: 14
@@ -2563,6 +2654,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1247275432}
   - component: {fileID: 1247275431}
+  - component: {fileID: 1247275433}
   m_Layer: 0
   m_Name: Light
   m_TagString: Untagged
@@ -2650,6 +2742,35 @@ Transform:
   m_Children: []
   m_Father: {fileID: 475832146}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1247275433
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1247275430}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1285593476
 GameObject:
   m_ObjectHideFlags: 0
@@ -2681,6 +2802,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.GraveyardNavMesh
   m_Field: {fileID: 1089374685}
+  m_Builder: {fileID: 1632277133}
 --- !u!114 &1285593478
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5489,6 +5611,84 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1622337154}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1632277132
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1632277134}
+  - component: {fileID: 1632277133}
+  m_Layer: 0
+  m_Name: Cemetery
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1632277133
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1632277132}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4745c91a02383654f95212ccbefa8372, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.CemeteryBuilder
+  m_Field: {fileID: 1089374685}
+  m_Ground: {fileID: 111683527}
+  m_Stone: {fileID: 2100000, guid: b0673f1e0abf368468970bf76c9f7983, type: 2}
+  m_Wood: {fileID: 2100000, guid: c9025e064f0121145b1dadc1af8e4ca4, type: 2}
+  m_Foliage: {fileID: 2100000, guid: 4ecd3b52dc1bfc24dba93e9c754a3ffd, type: 2}
+  m_Birch: {fileID: 2100000, guid: 4f343644406dc0e4aa6c7ae4b1711418, type: 2}
+  m_Iron: {fileID: 2100000, guid: 98114160e5d394f4ea500959b3f1a804, type: 2}
+  m_Dark: {fileID: 2100000, guid: fbbb0a6794d2f3345a06245484cca657, type: 2}
+  m_LampGlass: {fileID: 2100000, guid: 1dd6b1230813400449a7b13d0caf6cf3, type: 2}
+  m_MapResolution: 1024
+  m_WoodsColor:
+    serializedVersion: 2
+    rgba: 4280828468
+  m_RichColor:
+    serializedVersion: 2
+    rgba: 4283066460
+  m_TrenchColor:
+    serializedVersion: 2
+    rgba: 4281221720
+  m_PathColor:
+    serializedVersion: 2
+    rgba: 4284772470
+  m_OutsideColor:
+    serializedVersion: 2
+    rgba: 4280167460
+  m_ClearingColor:
+    serializedVersion: 2
+    rgba: 4282537572
+  m_PlazaColor:
+    serializedVersion: 2
+    rgba: 4285560440
+  m_LampColor: {r: 1, g: 0.74, b: 0.42, a: 1}
+  m_LampIntensity: 3
+  m_LampRange: 10
+--- !u!4 &1632277134
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1632277132}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1719753099
 GameObject:
   m_ObjectHideFlags: 0
@@ -6282,6 +6482,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1928974343}
   - component: {fileID: 1928974344}
+  - component: {fileID: 1928974345}
   m_Layer: 0
   m_Name: Lamp
   m_TagString: Untagged
@@ -6369,6 +6570,35 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!114 &1928974345
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1928974342}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_UsePipelineSettings: 1
+  m_AdditionalLightsShadowResolutionTier: 2
+  m_CustomShadowLayers: 0
+  m_LightCookieSize: {x: 1, y: 1}
+  m_LightCookieOffset: {x: 0, y: 0}
+  m_SoftShadowQuality: 0
+  m_RenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_ShadowRenderingLayersMask:
+    serializedVersion: 0
+    m_Bits: 1
+  m_Version: 4
+  m_LightLayerMask: 1
+  m_ShadowLayerMask: 1
+  m_RenderingLayers: 1
+  m_ShadowRenderingLayers: 1
 --- !u!1 &1931144450
 GameObject:
   m_ObjectHideFlags: 0
@@ -7018,3 +7248,4 @@ SceneRoots:
   - {fileID: 1285593479}
   - {fileID: 318352388}
   - {fileID: 887066900}
+  - {fileID: 1632277134}

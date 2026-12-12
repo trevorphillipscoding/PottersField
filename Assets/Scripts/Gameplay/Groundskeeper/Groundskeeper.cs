@@ -36,6 +36,8 @@ namespace PottersField.Gameplay
         [SerializeField] private PlayerSpawner m_Spawner;
         [SerializeField] private LootSack m_SackPrefab;
         [SerializeField] private DayNightCycle m_DayNight;
+        [Tooltip("Once the cemetery is generated he patrols all of it (inside the treeline) instead of the area below.")]
+        [SerializeField] private GraveField m_Field;
 
         [Header("Body")]
         [Tooltip("Where he sees from.")]
@@ -88,6 +90,8 @@ namespace PottersField.Gameplay
         [SerializeField, Min(0f)] private float m_NightHearing = 1.8f;
         [Tooltip("Chance a night patrol point is picked near a player rather than anywhere.")]
         [SerializeField, Range(0f, 1f)] private float m_NightHuntChance = 0.6f;
+        [Tooltip("The same by day, so one keeper still finds players on a big map.")]
+        [SerializeField, Range(0f, 1f)] private float m_DayHuntChance = 0.35f;
         [Tooltip("How far from the player those hunting patrol points can be.")]
         [SerializeField, Min(0f)] private float m_HuntSpread = 7f;
 
@@ -101,6 +105,9 @@ namespace PottersField.Gameplay
         private Vector3 m_LastSeenPosition;
         private float m_LastSeenTime;
         private Vector3 m_InvestigatePosition;
+        // Where he's ultimately heading, and whether the current destination is only a leg of the way there.
+        private Vector3 m_Goal;
+        private bool m_OnLeg;
         private float m_StateTimer;
         private bool m_LookingAround;
         private float m_NextPerception;
@@ -241,7 +248,7 @@ namespace PottersField.Gameplay
             {
                 return;
             }
-            if (NavMesh.SamplePosition(transform.position, out var hit, 6f, NavMesh.AllAreas))
+            if (NavMesh.SamplePosition(transform.position, out var hit, 30f, NavMesh.AllAreas))
             {
                 transform.position = hit.position;
             }
@@ -266,7 +273,7 @@ namespace PottersField.Gameplay
 
         private void UpdatePatrol()
         {
-            if (!Arrived())
+            if (!Arrived() || ContinueLeg())
             {
                 return;
             }
@@ -284,19 +291,23 @@ namespace PottersField.Gameplay
         private void GoToRandomPatrolPoint()
         {
             // At night he hunts: often heads for somewhere near a player, without knowing exactly where.
-            var hunted = IsNight && UnityEngine.Random.value < m_NightHuntChance ? PickHuntedPlayer() : null;
+            // By day he sometimes does too, so one keeper stays a threat on a big map.
+            var hunted = UnityEngine.Random.value < (IsNight ? m_NightHuntChance : m_DayHuntChance) ? PickHuntedPlayer() : null;
+            var area = PatrolArea;
             for (var i = 0; i < 12; i++)
             {
-                var min = m_PatrolArea.min;
-                var max = m_PatrolArea.max;
+                var min = area.min;
+                var max = area.max;
                 var probe = new Vector3(UnityEngine.Random.Range(min.x, max.x), 0f, UnityEngine.Random.Range(min.z, max.z));
                 if (hunted != null)
                 {
                     var near = UnityEngine.Random.insideUnitCircle * m_HuntSpread;
                     probe = new Vector3(hunted.transform.position.x + near.x, 0f, hunted.transform.position.z + near.y);
                 }
-                if (TryReach(probe, out var point))
+                if (TryReach(probe, out var point, out var goal, out var leg))
                 {
+                    m_Goal = goal;
+                    m_OnLeg = leg;
                     m_Agent.SetDestination(point);
                     return;
                 }
@@ -323,20 +334,59 @@ namespace PottersField.Gameplay
             return pick;
         }
 
-        /// <summary>A reachable point on the ground near <paramref name="probe"/> (not on a roof or a counter).</summary>
-        private bool TryReach(Vector3 probe, out Vector3 point)
+        /// <summary>
+        /// A reachable point on the ground near <paramref name="probe"/> (not on a roof or a counter): the
+        /// <paramref name="goal"/>, and where to walk now (<paramref name="point"/>). On a big map the path search
+        /// can run out before a far goal; then <paramref name="point"/> is as far as it got (<paramref name="leg"/>
+        /// is true), as long as that brings him meaningfully closer, and he carries on from there.
+        /// </summary>
+        private bool TryReach(Vector3 probe, out Vector3 point, out Vector3 goal, out bool leg)
         {
             point = default;
+            goal = default;
+            leg = false;
             if (!NavMesh.SamplePosition(probe, out var hit, 2.5f, NavMesh.AllAreas) || Mathf.Abs(hit.position.y - probe.y) > 0.4f)
             {
                 return false;
             }
-            if (!m_Agent.CalculatePath(hit.position, m_Path) || m_Path.status != NavMeshPathStatus.PathComplete)
+            if (!m_Agent.CalculatePath(hit.position, m_Path))
             {
                 return false;
             }
-            point = hit.position;
-            return true;
+            goal = hit.position;
+            if (m_Path.status == NavMeshPathStatus.PathComplete)
+            {
+                point = goal;
+                return true;
+            }
+            if (m_Path.status == NavMeshPathStatus.PathPartial && m_Path.corners.Length > 1)
+            {
+                var end = m_Path.corners[m_Path.corners.Length - 1];
+                if (FlatDistance(end, goal) < FlatDistance(transform.position, goal) - 10f)
+                {
+                    point = end;
+                    leg = true;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>At the end of a leg: sets off on the next one and returns true, or false if he's there.</summary>
+        private bool ContinueLeg()
+        {
+            if (!m_OnLeg)
+            {
+                return false;
+            }
+            if (TryReach(m_Goal, out var point, out _, out var leg))
+            {
+                m_OnLeg = leg;
+                m_Agent.SetDestination(point);
+                return true;
+            }
+            m_OnLeg = false;
+            return false;
         }
 
         private void OnHeard(Vector3 position, float amount)
@@ -363,12 +413,14 @@ namespace PottersField.Gameplay
 
         private void StartInvestigate(Vector3 position)
         {
-            if (!TryReach(new Vector3(position.x, 0f, position.z), out var point))
+            if (!TryReach(new Vector3(position.x, 0f, position.z), out var point, out var goal, out var leg))
             {
                 return;
             }
             m_Target = null;
-            m_InvestigatePosition = point;
+            m_InvestigatePosition = goal;
+            m_Goal = goal;
+            m_OnLeg = leg;
             m_LookingAround = false;
             m_Agent.isStopped = false;
             m_Agent.speed = InvestigateSpeed;
@@ -380,7 +432,7 @@ namespace PottersField.Gameplay
         {
             if (!m_LookingAround)
             {
-                if (Arrived())
+                if (Arrived() && !ContinueLeg())
                 {
                     m_LookingAround = true;
                     m_StateTimer = Time.time + m_LookAroundTime;
@@ -533,7 +585,22 @@ namespace PottersField.Gameplay
             return blocker == null || blocker.transform.IsChildOf(player.transform);
         }
 
-        private bool IsSafe(PlayerController player) => m_SafeZone != null && m_SafeZone.InBankArea(player.transform.position);
+        private bool IsSafe(PlayerController player) =>
+            (m_SafeZone != null && m_SafeZone.InBankArea(player.transform.position)) || SafeZone.Contains(player.transform.position);
+
+        private Bounds PatrolArea
+        {
+            get
+            {
+                if (m_Field == null || m_Field.Layout == null)
+                {
+                    return m_PatrolArea;
+                }
+                var settings = m_Field.Layout.Settings;
+                var side = settings.Size - 2f * settings.EdgeBand;
+                return new Bounds(Vector3.zero, new Vector3(side, 2f, side));
+            }
+        }
 
         private bool Arrived() =>
             !m_Agent.pathPending && m_Agent.remainingDistance <= m_Agent.stoppingDistance + 0.3f;
@@ -548,7 +615,8 @@ namespace PottersField.Gameplay
         private void OnDrawGizmosSelected()
         {
             Gizmos.color = new Color(0.4f, 0.8f, 1f, 0.6f);
-            Gizmos.DrawWireCube(m_PatrolArea.center, m_PatrolArea.size);
+            var area = PatrolArea;
+            Gizmos.DrawWireCube(area.center, area.size);
             Gizmos.color = new Color(1f, 0.6f, 0.2f, 0.5f);
             Gizmos.DrawWireSphere(transform.position, m_HearRadius);
             Gizmos.color = new Color(1f, 0.2f, 0.1f, 0.5f);
