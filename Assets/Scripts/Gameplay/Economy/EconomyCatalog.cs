@@ -11,6 +11,10 @@ namespace PottersField.Gameplay
         DigPower = 0,
         /// <summary>Noise one strike makes (<see cref="NoiseMeter"/>).</summary>
         StrikeNoise = 1,
+        /// <summary>Seconds per swing, the fastest a player can strike (<see cref="Digger"/>).</summary>
+        SwingTime = 2,
+        /// <summary>1 or more: holding the dig button keeps swinging (<see cref="Digger"/>).</summary>
+        AutoDig = 3,
     }
 
     /// <summary>Where an upgrade is listed in the shop.</summary>
@@ -98,6 +102,8 @@ namespace PottersField.Gameplay
         {
             new() { Stat = Stat.DigPower, Value = 3f },
             new() { Stat = Stat.StrikeNoise, Value = 5f },
+            new() { Stat = Stat.SwingTime, Value = 0.5f },
+            new() { Stat = Stat.AutoDig, Value = 0f },
         };
 
         [SerializeField] private Track[] m_Tracks = Array.Empty<Track>();

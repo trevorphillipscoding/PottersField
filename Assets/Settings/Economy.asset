@@ -17,9 +17,13 @@ MonoBehaviour:
     Value: 3
   - Stat: 1
     Value: 5
+  - Stat: 2
+    Value: 0.5
+  - Stat: 3
+    Value: 0
   m_Tracks:
   - Id: shovel
-    Name: Shovel
+    Name: Digging tools
     Category: 0
     Tiers:
     - Name: Rusty shovel
@@ -29,35 +33,90 @@ MonoBehaviour:
       Stats:
       - Stat: 0
         Value: 3
+      - Stat: 2
+        Value: 0.5
       - Stat: 1
         Value: 5
+      - Stat: 3
+        Value: 0
     - Name: Better shovel
       Description: A straight handle and an edge.
-      Price: 60
+      Price: 40
       BonePrice: 0
       Stats:
       - Stat: 0
-        Value: 5
+        Value: 4
+      - Stat: 2
+        Value: 0.48
       - Stat: 1
         Value: 5
+      - Stat: 3
+        Value: 0
     - Name: Sharp spade
       Description: Bites through clay.
-      Price: 180
+      Price: 110
       BonePrice: 0
       Stats:
       - Stat: 0
-        Value: 7
+        Value: 5
+      - Stat: 2
+        Value: 0.45
       - Stat: 1
         Value: 5.5
-    - Name: Steel spade
-      Description: Heavy, fast and loud.
-      Price: 450
+      - Stat: 3
+        Value: 0
+    - Name: Gravedigger's spade
+      Description: Worn smooth by a lifetime of graves. Hold to keep digging.
+      Price: 260
+      BonePrice: 0
+      Stats:
+      - Stat: 0
+        Value: 6
+      - Stat: 2
+        Value: 0.45
+      - Stat: 1
+        Value: 6
+      - Stat: 3
+        Value: 1
+    - Name: Mattock
+      Description: A pick on one side, an axe on the other. Heavy and loud.
+      Price: 600
       BonePrice: 5
       Stats:
       - Stat: 0
-        Value: 10
+        Value: 9
+      - Stat: 2
+        Value: 0.55
       - Stat: 1
-        Value: 6.5
+        Value: 8
+      - Stat: 3
+        Value: 1
+    - Name: Trenching spade
+      Description: Long, narrow and steel. Quick in soft ground.
+      Price: 1400
+      BonePrice: 15
+      Stats:
+      - Stat: 0
+        Value: 12
+      - Stat: 2
+        Value: 0.42
+      - Stat: 1
+        Value: 7
+      - Stat: 3
+        Value: 1
+    - Name: Iron pick
+      Description: Breaks vault lids. Everyone hears it.
+      Price: 3000
+      BonePrice: 40
+      Stats:
+      - Stat: 0
+        Value: 16
+      - Stat: 2
+        Value: 0.5
+      - Stat: 1
+        Value: 10
+      - Stat: 3
+        Value: 1
   m_Districts:
   - District: 0
     DepthToOpen: 30

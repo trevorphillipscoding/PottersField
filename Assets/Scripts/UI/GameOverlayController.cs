@@ -320,6 +320,14 @@ namespace PottersField.UI
                 prompt = state.Loot == GraveLoot.Empty ? "Empty grave" : "Nothing left";
                 quiet = true;
             }
+            else if (canDig && m_Field != null)
+            {
+                // How the tool tier pays off: fewer strikes per grave.
+                var id = m_Digger.Target.Id;
+                var left = Mathf.CeilToInt((m_Field.GetDepthToOpen(id) - m_Field.GetState(id).Depth) / (float)Mathf.Max(1, m_Digger.Power));
+                prompt = $"{(m_Digger.AutoDig ? "Hold" : "Click")} to dig  ·  {left} {(left == 1 ? "strike" : "strikes")} left";
+                quiet = true;
+            }
 
             m_Crosshair.EnableInClassList("crosshair--target", canDig || canUse || (open != null && state.HasLoot));
             m_Prompt.EnableInClassList("hidden", prompt == null || InMenu);

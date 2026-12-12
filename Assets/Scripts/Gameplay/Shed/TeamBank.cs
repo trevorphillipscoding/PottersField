@@ -41,6 +41,12 @@ namespace PottersField.Gameplay
         /// <summary>Depth the team's shovel digs per strike.</summary>
         public int ShovelPower => Mathf.Max(1, Mathf.RoundToInt(GetStat(Stat.DigPower)));
 
+        /// <summary>Seconds per swing with the team's tool.</summary>
+        public float SwingTime => Mathf.Max(0.1f, GetStat(Stat.SwingTime));
+
+        /// <summary>Whether holding the dig button keeps swinging.</summary>
+        public bool AutoDig => GetStat(Stat.AutoDig) >= 1f;
+
         /// <summary>Raised on every machine when the pool or upgrades change.</summary>
         public event Action Changed;
 

@@ -5,10 +5,11 @@ using UnityEngine.InputSystem;
 namespace PottersField.Gameplay
 {
     /// <summary>
-    /// The player's shovel. The owner aims at a grave's plot and clicks to strike: the swing, dirt and thunk play
-    /// at once on their machine, and the strike is sent to the host, which checks reach and pace before adding
-    /// it to the grave (<see cref="GraveField.TryStrike"/>). Everyone else sees the strike when the host
-    /// confirms it.
+    /// The player's digging tool. The owner aims at a grave's plot and clicks to strike (or, once the team owns a
+    /// tool with hold-to-dig, holds): the swing, dirt and thunk play at once on their machine, and the strike is
+    /// sent to the host, which checks reach and pace before adding it to the grave (<see cref="GraveField.TryStrike"/>).
+    /// Everyone else sees the strike when the host confirms it. How hard, how fast and how loud each strike is
+    /// comes from the team's tool tier (<see cref="TeamBank"/>, economy catalog).
     /// </summary>
     [RequireComponent(typeof(PlayerController))]
     [DisallowMultipleComponent]
@@ -18,15 +19,15 @@ namespace PottersField.Gameplay
         [SerializeField] private Transform m_Shovel;
         [Tooltip("How far from the eyes a plot can be dug.")]
         [SerializeField, Min(0.5f)] private float m_Reach = 2.6f;
-        [Tooltip("Seconds per swing; also the fastest a player can strike.")]
+        [Tooltip("Seconds per swing without a team bank; otherwise the team's SwingTime stat.")]
         [SerializeField, Min(0.1f)] private float m_SwingTime = 0.5f;
         [SerializeField] private LayerMask m_DigMask = ~0;
 
         [Header("Host checks")]
         [Tooltip("Furthest the host accepts a strike from, measured along the ground to the grave's centre.")]
         [SerializeField, Min(0.5f)] private float m_ServerReach = 3.6f;
-        [Tooltip("Fastest average pace the host accepts, in seconds per strike (below the swing time, to allow for lag).")]
-        [SerializeField, Min(0.05f)] private float m_MinStrikeInterval = 0.3f;
+        [Tooltip("Fastest average pace the host accepts, as a share of the swing time (below 1, to allow for lag).")]
+        [SerializeField, Range(0.2f, 1f)] private float m_PaceAllowance = 0.6f;
         [Tooltip("Strikes the host accepts back to back, so two that arrive together after a lag spike both count.")]
         [SerializeField, Min(1f)] private float m_StrikeBurst = 2f;
 
@@ -48,6 +49,15 @@ namespace PottersField.Gameplay
 
         /// <summary>The grave the local player is aiming at and could dig now, or null.</summary>
         public Grave Target { get; private set; }
+
+        /// <summary>Seconds per swing with the team's tool.</summary>
+        public float SwingTime => Bank != null ? Bank.SwingTime : m_SwingTime;
+
+        /// <summary>Whether holding the dig button keeps swinging.</summary>
+        public bool AutoDig => Bank != null && Bank.AutoDig;
+
+        /// <summary>Depth one strike digs with the team's tool.</summary>
+        public int Power => Bank != null ? Bank.ShovelPower : 3;
 
         private TeamBank Bank
         {
@@ -106,7 +116,8 @@ namespace PottersField.Gameplay
             }
 
             UpdateTarget();
-            if (Target != null && m_Attack.WasPressedThisFrame() && Time.time - m_SwingStart >= m_SwingTime)
+            var wants = AutoDig ? m_Attack.IsPressed() : m_Attack.WasPressedThisFrame();
+            if (Target != null && wants && Time.time - m_SwingStart >= SwingTime)
             {
                 PlaySwing();
                 Field.PlayStrikeEffects(Target.Id);
@@ -159,14 +170,14 @@ namespace PottersField.Gameplay
         {
             // Pace check: credit refills at one strike per m_MinStrikeInterval, up to m_StrikeBurst.
             var now = Time.time;
-            m_StrikeCredit = Mathf.Min(m_StrikeBurst, m_StrikeCredit + (now - m_CreditTime) / m_MinStrikeInterval);
+            var minInterval = Mathf.Max(0.05f, SwingTime * m_PaceAllowance);
+            m_StrikeCredit = Mathf.Min(m_StrikeBurst, m_StrikeCredit + (now - m_CreditTime) / minInterval);
             m_CreditTime = now;
             if (m_StrikeCredit < 1f || Field == null)
             {
                 return;
             }
-            var power = Bank != null ? Bank.ShovelPower : 3;
-            if (Field.TryStrike(graveId, OwnerClientId, transform.position, m_ServerReach, power))
+            if (Field.TryStrike(graveId, OwnerClientId, transform.position, m_ServerReach, Power))
             {
                 m_StrikeCredit -= 1f;
             }
@@ -181,7 +192,7 @@ namespace PottersField.Gameplay
             {
                 return;
             }
-            var t = (Time.time - m_SwingStart) / m_SwingTime;
+            var t = (Time.time - m_SwingStart) / SwingTime;
             if (t >= 1f || t < 0f)
             {
                 m_Shovel.localRotation = m_ShovelRest;
