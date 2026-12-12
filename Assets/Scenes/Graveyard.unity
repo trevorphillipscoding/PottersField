@@ -1455,6 +1455,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.Fence
   ShowTopMostFoldoutHeaderGroup: 1
   m_Bank: {fileID: 957327679}
+  m_Track: shovel
   m_ServerReach: 3
 --- !u!1 &650205634
 GameObject:
@@ -2211,15 +2212,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.TeamBank
   ShowTopMostFoldoutHeaderGroup: 1
+  m_Catalog: {fileID: 11400000, guid: c3772b57969e8b94c957969f978370e6, type: 2}
   m_BankArea: {fileID: 2055336311}
   m_DepositCheckInterval: 0.25
-  m_Shovels:
-  - Name: Rusty shovel
-    Power: 3
-    Price: 0
-  - Name: Better shovel
-    Power: 5
-    Price: 60
 --- !u!114 &957327680
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2545,15 +2540,16 @@ MonoBehaviour:
     SafeZones: 3
     SafeZoneDistance: {x: 130, y: 200}
     SafeZoneClear: 13
-  m_DepthToOpen: 30
+  m_Streaming:
+    CellSize: 16
+    BlockCells: 4
+    BuildRadius: 40
+    KeepRadius: 52
+    CellsPerFrame: 3
+  m_Economy: {fileID: 11400000, guid: c3772b57969e8b94c957969f978370e6, type: 2}
   m_DirtSpray: {fileID: 1484502251}
   m_SprayCount: 14
   m_ThunkVolume: 0.8
-  m_EmptyWeight: 35
-  m_ValuablesWeight: 40
-  m_BonesWeight: 25
-  m_ValuablesValue: {x: 5, y: 30}
-  m_BonesCount: {x: 1, y: 4}
 --- !u!1 &1235355388
 GameObject:
   m_ObjectHideFlags: 0
@@ -3123,6 +3119,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   m_Field: {fileID: 1089374685}
   m_StrikeNoise: 5
+  m_Bank: {fileID: 957327679}
   m_QuietDelay: 2
   m_DrainPerSecond: 5
   m_Threshold: 70

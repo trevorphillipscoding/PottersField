@@ -4,14 +4,16 @@ using UnityEngine;
 namespace PottersField.Gameplay
 {
     /// <summary>
-    /// The fence's counter in the shed: no dialogue, you pay from the team bank and the goods appear. For now it
-    /// sells one thing, the next shovel. Players aim at it and hold Interact; the host checks the buyer is at the
-    /// counter and the team can afford it.
+    /// The fence's counter in the shed: no dialogue, you pay from the team bank and the goods appear. Until the
+    /// shop screen (Milestone 2 task 4) it sells the next tier of one catalog track, the shovel by default.
+    /// Players aim at it and hold Interact; the host checks the buyer is at the counter and the team can afford it.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class Fence : NetworkBehaviour, IInteractable
     {
         [SerializeField] private TeamBank m_Bank;
+        [Tooltip("Id of the EconomyCatalog track this counter sells.")]
+        [SerializeField] private string m_Track = TeamBank.ShovelTrack;
         [Tooltip("Furthest a buyer can stand from the counter, along the ground.")]
         [SerializeField, Min(0.5f)] private float m_ServerReach = 3f;
 
@@ -22,15 +24,16 @@ namespace PottersField.Gameplay
             {
                 return null;
             }
-            if (!m_Bank.HasShovelUpgrade)
+            var next = m_Bank.NextTier(m_Bank.TrackIndex(m_Track));
+            if (next == null)
             {
                 return "Nothing more for sale";
             }
-            var price = m_Bank.NextShovelPrice;
-            available = m_Bank.Valuables >= price;
+            var cost = next.BonePrice > 0 ? $"{next.Price} and {next.BonePrice} bones" : $"{next.Price}";
+            available = m_Bank.CanAfford(next);
             return available
-                ? $"Buy {m_Bank.NextShovelName.ToLowerInvariant()} for the team ({price} from the bank)"
-                : $"{m_Bank.NextShovelName}: needs {price} in the bank ({m_Bank.Valuables} banked)";
+                ? $"Buy {next.Name.ToLowerInvariant()} for the team ({cost} from the bank)"
+                : $"{next.Name}: needs {cost} in the bank ({m_Bank.Valuables} and {m_Bank.Bones} bones banked)";
         }
 
         public void Interact(PlayerController player) => BuyShovelRpc();
@@ -47,7 +50,7 @@ namespace PottersField.Gameplay
             offset.y = 0f;
             if (offset.sqrMagnitude <= m_ServerReach * m_ServerReach)
             {
-                m_Bank.TryBuyShovelUpgrade();
+                m_Bank.TryBuy(m_Bank.TrackIndex(m_Track));
             }
         }
     }

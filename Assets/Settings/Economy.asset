@@ -1,0 +1,82 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 812a6bfcaefa96a4a9bcf083db1a3a24, type: 3}
+  m_Name: Economy
+  m_EditorClassIdentifier: PottersField.Gameplay::PottersField.Gameplay.EconomyCatalog
+  m_Defaults:
+  - Stat: 0
+    Value: 3
+  - Stat: 1
+    Value: 5
+  m_Tracks:
+  - Id: shovel
+    Name: Shovel
+    Category: 0
+    Tiers:
+    - Name: Rusty shovel
+      Description: What you woke up holding.
+      Price: 0
+      BonePrice: 0
+      Stats:
+      - Stat: 0
+        Value: 3
+      - Stat: 1
+        Value: 5
+    - Name: Better shovel
+      Description: A straight handle and an edge.
+      Price: 60
+      BonePrice: 0
+      Stats:
+      - Stat: 0
+        Value: 5
+      - Stat: 1
+        Value: 5
+    - Name: Sharp spade
+      Description: Bites through clay.
+      Price: 180
+      BonePrice: 0
+      Stats:
+      - Stat: 0
+        Value: 7
+      - Stat: 1
+        Value: 5.5
+    - Name: Steel spade
+      Description: Heavy, fast and loud.
+      Price: 450
+      BonePrice: 5
+      Stats:
+      - Stat: 0
+        Value: 10
+      - Stat: 1
+        Value: 6.5
+  m_Districts:
+  - District: 0
+    DepthToOpen: 30
+    EmptyWeight: 35
+    ValuablesWeight: 30
+    BonesWeight: 35
+    ValuablesValue: {x: 4, y: 15}
+    BonesCount: {x: 2, y: 6}
+  - District: 1
+    DepthToOpen: 36
+    EmptyWeight: 25
+    ValuablesWeight: 60
+    BonesWeight: 15
+    ValuablesValue: {x: 20, y: 60}
+    BonesCount: {x: 1, y: 3}
+  - District: 2
+    DepthToOpen: 18
+    EmptyWeight: 45
+    ValuablesWeight: 30
+    BonesWeight: 25
+    ValuablesValue: {x: 3, y: 12}
+    BonesCount: {x: 1, y: 4}

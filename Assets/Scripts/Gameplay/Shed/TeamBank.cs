@@ -6,52 +6,40 @@ namespace PottersField.Gameplay
 {
     /// <summary>
     /// The team's shared pool and upgrades, kept by the host on the shed. A player who walks into the shed
-    /// banks everything they carry; once banked it's safe and belongs to the team. Upgrades bought at the
-    /// <see cref="Fence"/> apply to everyone.
+    /// banks everything they carry; once banked it's safe and belongs to the team. Upgrades are tiers of the
+    /// tracks in the <see cref="EconomyCatalog"/>, bought at the <see cref="Fence"/>, and apply to everyone:
+    /// the bank keeps only which tier of each track is owned, and works out the team's stats from them.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class TeamBank : NetworkBehaviour
     {
-        [Serializable]
-        private struct ShovelTier
-        {
-            public string Name;
-            [Tooltip("Depth dug per strike. A grave is open at GraveField's depth to open (30): 3 is 10 strikes.")]
-            [Min(1)] public int Power;
-            [Tooltip("Valuables from the bank to buy this tier. The first tier is what the team starts with.")]
-            [Min(0)] public int Price;
-        }
+        public const string ShovelTrack = "shovel";
 
+        [SerializeField] private EconomyCatalog m_Catalog;
         [Tooltip("Inside the shed: carried loot is banked when a player stands in here. A trigger, used only for its bounds.")]
         [SerializeField] private BoxCollider m_BankArea;
         [SerializeField, Min(0.05f)] private float m_DepositCheckInterval = 0.25f;
-        [SerializeField] private ShovelTier[] m_Shovels =
-        {
-            new() { Name = "Rusty shovel", Power = 3, Price = 0 },
-            new() { Name = "Better shovel", Power = 5, Price = 60 },
-        };
 
         private readonly NetworkVariable<int> m_Valuables = new();
         private readonly NetworkVariable<int> m_Bones = new();
-        private readonly NetworkVariable<byte> m_ShovelTier = new();
+        // The owned tier of each catalog track, in catalog order (0 is the starting tier).
+        private NetworkList<byte> m_Levels;
+        private float[] m_Stats = Array.Empty<float>();
         private float m_NextDepositCheck;
+
+        public EconomyCatalog Catalog => m_Catalog;
 
         /// <summary>Banked valuables (total value), shared by the team.</summary>
         public int Valuables => m_Valuables.Value;
 
-        /// <summary>Banked bones, shared by the team (spent at the altar, later).</summary>
+        /// <summary>Banked bones, shared by the team (fares and, later, the altar).</summary>
         public int Bones => m_Bones.Value;
 
-        public string ShovelName => Tier(m_ShovelTier.Value).Name;
+        /// <summary>The team's shovel, by name.</summary>
+        public string ShovelName => CurrentTier(TrackIndex(ShovelTrack))?.Name ?? "Shovel";
 
         /// <summary>Depth the team's shovel digs per strike.</summary>
-        public int ShovelPower => Tier(m_ShovelTier.Value).Power;
-
-        public bool HasShovelUpgrade => m_ShovelTier.Value + 1 < m_Shovels.Length;
-
-        public string NextShovelName => HasShovelUpgrade ? m_Shovels[m_ShovelTier.Value + 1].Name : null;
-
-        public int NextShovelPrice => HasShovelUpgrade ? m_Shovels[m_ShovelTier.Value + 1].Price : 0;
+        public int ShovelPower => Mathf.Max(1, Mathf.RoundToInt(GetStat(Stat.DigPower)));
 
         /// <summary>Raised on every machine when the pool or upgrades change.</summary>
         public event Action Changed;
@@ -59,26 +47,79 @@ namespace PottersField.Gameplay
         /// <summary>Host only: loot was banked (client, valuables, bones).</summary>
         public event Action<ulong, int, int> Deposited;
 
+        private void Awake()
+        {
+            // NetworkList must be created in Awake, not at declaration.
+            m_Levels = new NetworkList<byte>();
+            RecomputeStats();
+        }
+
         public override void OnNetworkSpawn()
         {
+            if (IsServer && m_Catalog != null)
+            {
+                while (m_Levels.Count < m_Catalog.TrackCount)
+                {
+                    m_Levels.Add(0);
+                }
+            }
             m_Valuables.OnValueChanged += OnIntChanged;
             m_Bones.OnValueChanged += OnIntChanged;
-            m_ShovelTier.OnValueChanged += OnTierChanged;
+            m_Levels.OnListChanged += OnLevelsChanged;
+            RecomputeStats();
         }
 
         public override void OnNetworkDespawn()
         {
             m_Valuables.OnValueChanged -= OnIntChanged;
             m_Bones.OnValueChanged -= OnIntChanged;
-            m_ShovelTier.OnValueChanged -= OnTierChanged;
+            m_Levels.OnListChanged -= OnLevelsChanged;
         }
 
         private void OnIntChanged(int previous, int current) => Changed?.Invoke();
 
-        private void OnTierChanged(byte previous, byte current) => Changed?.Invoke();
+        private void OnLevelsChanged(NetworkListEvent<byte> change)
+        {
+            RecomputeStats();
+            Changed?.Invoke();
+        }
 
-        private ShovelTier Tier(int index) =>
-            m_Shovels.Length == 0 ? new ShovelTier { Name = "Shovel", Power = 1 } : m_Shovels[Mathf.Clamp(index, 0, m_Shovels.Length - 1)];
+        /// <summary>The team's current value of a stat: set by the owned tiers, or the catalog's default.</summary>
+        public float GetStat(Stat stat)
+        {
+            var index = (int)stat;
+            return index >= 0 && index < m_Stats.Length ? m_Stats[index] : 0f;
+        }
+
+        public int TrackIndex(string trackId) => m_Catalog != null ? m_Catalog.IndexOf(trackId) : -1;
+
+        /// <summary>The owned tier of a track (0 is the one the team starts with).</summary>
+        public int GetLevel(int track) => m_Levels != null && track >= 0 && track < m_Levels.Count ? m_Levels[track] : 0;
+
+        public EconomyCatalog.Tier CurrentTier(int track)
+        {
+            if (m_Catalog == null || track < 0 || track >= m_Catalog.TrackCount)
+            {
+                return null;
+            }
+            var tiers = m_Catalog.GetTrack(track).Tiers;
+            return tiers.Length == 0 ? null : tiers[Mathf.Clamp(GetLevel(track), 0, tiers.Length - 1)];
+        }
+
+        /// <summary>The next tier to buy on a track, or null if the team owns the last one.</summary>
+        public EconomyCatalog.Tier NextTier(int track)
+        {
+            if (m_Catalog == null || track < 0 || track >= m_Catalog.TrackCount)
+            {
+                return null;
+            }
+            var tiers = m_Catalog.GetTrack(track).Tiers;
+            var next = GetLevel(track) + 1;
+            return next < tiers.Length ? tiers[next] : null;
+        }
+
+        public bool CanAfford(EconomyCatalog.Tier tier) =>
+            tier != null && m_Valuables.Value >= tier.Price && m_Bones.Value >= tier.BonePrice;
 
         /// <summary>Whether a point is inside the shed's banking area.</summary>
         public bool InBankArea(Vector3 position) => m_BankArea != null && m_BankArea.bounds.Contains(position + Vector3.up * 0.5f);
@@ -106,16 +147,51 @@ namespace PottersField.Gameplay
             }
         }
 
-        /// <summary>Host only. Buys the next shovel tier with banked valuables, if the team can afford it.</summary>
-        internal bool TryBuyShovelUpgrade()
+        /// <summary>Host only. Buys the next tier of a track with banked valuables and bones, if the team can afford it.</summary>
+        internal bool TryBuy(int track)
         {
-            if (!IsServer || !HasShovelUpgrade || m_Valuables.Value < NextShovelPrice)
+            var tier = NextTier(track);
+            if (!IsServer || tier == null || !CanAfford(tier) || track >= m_Levels.Count)
             {
                 return false;
             }
-            m_Valuables.Value -= NextShovelPrice;
-            m_ShovelTier.Value++;
+            m_Valuables.Value -= tier.Price;
+            m_Bones.Value -= tier.BonePrice;
+            m_Levels[track] = (byte)(m_Levels[track] + 1);
             return true;
+        }
+
+        /// <summary>Host only, for testing and tuning: adds to (or, negative, takes from) the bank.</summary>
+        internal void ServerGrant(int valuables, int bones)
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+            m_Valuables.Value = Mathf.Max(0, m_Valuables.Value + valuables);
+            m_Bones.Value = Mathf.Max(0, m_Bones.Value + bones);
+        }
+
+        private void RecomputeStats()
+        {
+            var count = Enum.GetValues(typeof(Stat)).Length;
+            if (m_Stats.Length != count)
+            {
+                m_Stats = new float[count];
+            }
+            for (var s = 0; s < count; s++)
+            {
+                var stat = (Stat)s;
+                var value = m_Catalog != null ? m_Catalog.GetDefault(stat) : 0f;
+                if (m_Catalog != null)
+                {
+                    for (var t = 0; t < m_Catalog.TrackCount; t++)
+                    {
+                        CurrentTier(t)?.TrySet(stat, ref value);
+                    }
+                }
+                m_Stats[s] = value;
+            }
         }
     }
 }

@@ -18,8 +18,9 @@ namespace PottersField.Gameplay
         [SerializeField] private GraveField m_Field;
 
         [Header("Sources")]
-        [Tooltip("Noise from one shovel strike, before hearing. A grave takes 10 strikes with the starting shovel.")]
+        [Tooltip("Noise from one shovel strike, before hearing. Used only without a team bank; otherwise the team's StrikeNoise stat (economy catalog) is used.")]
         [SerializeField, Min(0f)] private float m_StrikeNoise = 5f;
+        [SerializeField] private TeamBank m_Bank;
 
         [Header("Draining")]
         [Tooltip("Seconds of quiet before the meter starts to drain.")]
@@ -85,7 +86,7 @@ namespace PottersField.Gameplay
 
         private void OnStruck(int graveId, ulong strikerId)
         {
-            AddNoise(m_Field.GetPosition(graveId), m_StrikeNoise);
+            AddNoise(m_Field.GetPosition(graveId), m_Bank != null ? m_Bank.GetStat(Stat.StrikeNoise) : m_StrikeNoise);
         }
 
         /// <summary>Host only. Adds a noise at a position; scaled by <see cref="HearingMultiplier"/>.</summary>

@@ -44,22 +44,16 @@ namespace PottersField.Gameplay
         [Header("Streaming")]
         [SerializeField] private GraveStreamer.Settings m_Streaming = GraveStreamer.Settings.Default;
 
+        [Header("Economy")]
+        [Tooltip("How deep each district's graves are and what they hold. Each strike digs the team's DigPower (TeamBank).")]
+        [SerializeField] private EconomyCatalog m_Economy;
+
         [Header("Digging")]
-        [Tooltip("Depth to open a grave, in shovel work. Each strike digs the team's shovel power (TeamBank): 3 with the starting shovel, so 10 strikes.")]
-        [SerializeField, Range(1, 255)] private int m_DepthToOpen = 30;
         [Tooltip("World-space particle system, emitted at a grave on each strike.")]
         [SerializeField] private ParticleSystem m_DirtSpray;
         [SerializeField, Min(1)] private int m_SprayCount = 14;
         [SerializeField, Range(0f, 1f)] private float m_ThunkVolume = 0.8f;
 
-        [Header("Contents (one table for every district for now; tune in playtests)")]
-        [SerializeField, Min(0f)] private float m_EmptyWeight = 35f;
-        [SerializeField, Min(0f)] private float m_ValuablesWeight = 40f;
-        [SerializeField, Min(0f)] private float m_BonesWeight = 25f;
-        [Tooltip("Total value of the valuables in one grave (inclusive).")]
-        [SerializeField] private Vector2Int m_ValuablesValue = new(5, 30);
-        [Tooltip("Bones in one grave (inclusive).")]
-        [SerializeField] private Vector2Int m_BonesCount = new(1, 4);
 
         private readonly NetworkVariable<int> m_Seed = new();
         // Only graves that have changed, in the order they first changed. Untouched graves are default.
@@ -103,7 +97,13 @@ namespace PottersField.Gameplay
         /// <summary>Raised on every machine once the field has been built (or rebuilt for a new seed).</summary>
         public event Action Built;
 
-        public int DepthToOpen => m_DepthToOpen;
+        /// <summary>Depth to open a grave, in shovel work: set per district in the economy catalog.</summary>
+        public int GetDepthToOpen(int graveId) => Mathf.Clamp(Loot(graveId).DepthToOpen, 1, 255);
+
+        private EconomyCatalog.DistrictLoot Loot(int graveId) =>
+            m_Economy != null ? m_Economy.ForDistrict(GetDistrict(graveId)) : s_DefaultLoot;
+
+        private static readonly EconomyCatalog.DistrictLoot s_DefaultLoot = new();
 
         /// <summary>How many graves have been touched (the size of the synced list).</summary>
         public int ChangedGraveCount => m_Records.Count;
@@ -160,10 +160,10 @@ namespace PottersField.Gameplay
         public GraveState GetState(int graveId) =>
             graveId >= 0 && graveId < m_Local.Length ? m_Local[graveId] : default;
 
-        public bool IsOpen(int graveId) => GetState(graveId).Depth >= m_DepthToOpen;
+        public bool IsOpen(int graveId) => GetState(graveId).Depth >= GetDepthToOpen(graveId);
 
         /// <summary>0 untouched, 1 open.</summary>
-        public float GetDigProgress(int graveId) => GetState(graveId).Depth / (float)m_DepthToOpen;
+        public float GetDigProgress(int graveId) => Mathf.Clamp01(GetState(graveId).Depth / (float)GetDepthToOpen(graveId));
 
         // Host only. The list's change event updates m_Local and the grave on every machine, this one included.
         private void SetState(int graveId, GraveState state)
@@ -191,13 +191,14 @@ namespace PottersField.Gameplay
                 return false;
             }
             var state = GetState(graveId);
-            if (state.Depth >= m_DepthToOpen)
+            var depthToOpen = GetDepthToOpen(graveId);
+            if (state.Depth >= depthToOpen)
             {
                 return false;
             }
 
-            state.Depth = (byte)Mathf.Min(m_DepthToOpen, state.Depth + Mathf.Max(1, power));
-            var opened = state.Depth >= m_DepthToOpen;
+            state.Depth = (byte)Mathf.Min(depthToOpen, state.Depth + Mathf.Max(1, power));
+            var opened = state.Depth >= depthToOpen;
             if (opened)
             {
                 RollContents(graveId, ref state);
@@ -224,7 +225,7 @@ namespace PottersField.Gameplay
                 return false;
             }
             var state = GetState(graveId);
-            if (state.Depth < m_DepthToOpen || !state.HasLoot)
+            if (state.Depth < GetDepthToOpen(graveId) || !state.HasLoot)
             {
                 return false;
             }
@@ -247,25 +248,27 @@ namespace PottersField.Gameplay
         }
 
         // Its own stream per grave, from the run seed, so the order graves are opened in doesn't matter.
+        // The odds and amounts are the grave's district's (economy catalog).
         private void RollContents(int graveId, ref GraveState state)
         {
+            var table = Loot(graveId);
             var rng = new SeededRandom(unchecked(Seed * 486187739 + graveId * 16777619 + 0x5BD1));
-            var total = m_EmptyWeight + m_ValuablesWeight + m_BonesWeight;
+            var total = table.EmptyWeight + table.ValuablesWeight + table.BonesWeight;
             var pick = rng.Value * total;
-            if (total <= 0f || pick < m_EmptyWeight)
+            if (total <= 0f || pick < table.EmptyWeight)
             {
                 state.Loot = GraveLoot.Empty;
                 state.Amount = 0;
             }
-            else if (pick < m_EmptyWeight + m_ValuablesWeight)
+            else if (pick < table.EmptyWeight + table.ValuablesWeight)
             {
                 state.Loot = GraveLoot.Valuables;
-                state.Amount = (byte)Mathf.Clamp(rng.Range(m_ValuablesValue.x, m_ValuablesValue.y + 1), 1, 255);
+                state.Amount = (byte)Mathf.Clamp(rng.Range(table.ValuablesValue.x, table.ValuablesValue.y + 1), 1, 255);
             }
             else
             {
                 state.Loot = GraveLoot.Bones;
-                state.Amount = (byte)Mathf.Clamp(rng.Range(m_BonesCount.x, m_BonesCount.y + 1), 1, 255);
+                state.Amount = (byte)Mathf.Clamp(rng.Range(table.BonesCount.x, table.BonesCount.y + 1), 1, 255);
             }
         }
 
@@ -366,7 +369,7 @@ namespace PottersField.Gameplay
         internal void ApplyVisuals(Grave grave)
         {
             var state = GetState(grave.Id);
-            grave.SetDigProgress(state.Depth / (float)m_DepthToOpen);
+            grave.SetDigProgress(GetDigProgress(grave.Id));
             grave.SetLoot(state.Loot, state.HasLoot);
         }
 

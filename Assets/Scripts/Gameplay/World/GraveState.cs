@@ -18,7 +18,7 @@ namespace PottersField.Gameplay
     /// </summary>
     public struct GraveState : INetworkSerializeByMemcpy, IEquatable<GraveState>
     {
-        /// <summary>How deep it's been dug, in shovel work; open at <see cref="GraveField.DepthToOpen"/>.</summary>
+        /// <summary>How deep it's been dug, in shovel work; open at <see cref="GraveField.GetDepthToOpen"/> (by district).</summary>
         public byte Depth;
 
         /// <summary>What it held, rolled by the host when it opened.</summary>
