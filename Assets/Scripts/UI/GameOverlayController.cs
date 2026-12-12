@@ -34,7 +34,9 @@ namespace PottersField.UI
         /// <summary>A menu (pause, shop or travel) has the cursor and this player's input.</summary>
         public bool IsMapOpen { get; private set; }
 
-        public bool InMenu => IsPaused || IsShopOpen || IsCoachOpen || IsMapOpen;
+        public bool IsTuningOpen { get; private set; }
+
+        public bool InMenu => IsPaused || IsShopOpen || IsCoachOpen || IsMapOpen || IsTuningOpen;
 
         private PanelRenderer m_Panel;
         private int m_UIVersion;
@@ -84,6 +86,14 @@ namespace PottersField.UI
         private Fence m_ShopFence;
         private int[] m_ShopLevels = System.Array.Empty<int>();
         private int m_ShopSignature;
+        private VisualElement m_Tuning;
+        private ScrollView m_TuningBody;
+        private HostTuning m_Tuner;
+        private Label m_TuningRun;
+        private Label m_TuningPurchases;
+        private Button m_TuningNight;
+        private Button m_TuningKeeper;
+        private float m_TuningRefreshAt;
         private VisualElement m_MapDialog;
         private VisualElement m_MapImage;
         private Label m_MapSummary;
@@ -279,6 +289,8 @@ namespace PottersField.UI
             m_ShopClose = root.Q<Button>("shop-close");
             m_ShopClose.clicked += CloseShop;
 
+            m_Tuning = root.Q("tuning");
+            m_TuningBody = root.Q<ScrollView>("tuning-body");
             m_MapDialog = root.Q("map");
             m_MapImage = root.Q("map-image");
             m_MapSummary = root.Q<Label>("map-summary");
@@ -391,6 +403,19 @@ namespace PottersField.UI
             if (IsMapOpen)
             {
                 RefreshMap(player);
+            }
+            var f1 = Keyboard.current != null && Keyboard.current.f1Key.wasPressedThisFrame;
+            if (f1 && HostTuning.IsHost && !IsPaused)
+            {
+                SetTuningOpen(!IsTuningOpen);
+            }
+            else if (IsTuningOpen && !HostTuning.IsHost)
+            {
+                SetTuningOpen(false);
+            }
+            if (IsTuningOpen)
+            {
+                RefreshTuning();
             }
             if (IsCoachOpen)
             {
@@ -545,6 +570,10 @@ namespace PottersField.UI
             {
                 CloseMap();
             }
+            if (paused && IsTuningOpen)
+            {
+                SetTuningOpen(false);
+            }
             IsPaused = paused;
             if (Root == null)
             {
@@ -664,7 +693,132 @@ namespace PottersField.UI
                 CloseMap();
                 return;
             }
+            if (IsTuningOpen)
+            {
+                SetTuningOpen(false);
+                return;
+            }
             SetPaused(!IsPaused);
+        }
+
+        // ------------------------------------------------------------------ host tuning (F1)
+
+        public void SetTuningOpen(bool open)
+        {
+            if (open)
+            {
+                m_Tuner ??= FindAnyObjectByType<HostTuning>();
+                if (m_Tuner == null || !HostTuning.IsHost)
+                {
+                    return;
+                }
+                BuildTuning();
+            }
+            IsTuningOpen = open;
+            if (Root == null)
+            {
+                return;
+            }
+            m_Tuning.EnableInClassList("hidden", !open);
+            m_Crosshair.EnableInClassList("hidden", InMenu);
+        }
+
+        private void BuildTuning()
+        {
+            var tuner = m_Tuner;
+            m_TuningBody.Clear();
+            void Heading(string text) => m_TuningBody.Add(MakeLabel(text, "tuning-heading"));
+            VisualElement Row()
+            {
+                var row = new VisualElement();
+                row.AddToClassList("tuning-row");
+                m_TuningBody.Add(row);
+                return row;
+            }
+            Button Add(VisualElement row, string text, System.Action action)
+            {
+                var button = new Button(action) { text = text };
+                button.AddToClassList("pf-button");
+                button.AddToClassList("tuning-button");
+                row.Add(button);
+                return button;
+            }
+
+            Heading("This run");
+            m_TuningRun = MakeLabel(string.Empty, "tuning-line");
+            m_TuningBody.Add(m_TuningRun);
+            Heading("Upgrades bought");
+            m_TuningPurchases = MakeLabel(string.Empty, "tuning-line");
+            m_TuningPurchases.AddToClassList("tuning-line--dim");
+            m_TuningBody.Add(m_TuningPurchases);
+
+            Heading("Bank");
+            var bank = Row();
+            Add(bank, "+500 valuables", () => tuner.Give(500, 0));
+            Add(bank, "+5000 valuables", () => tuner.Give(5000, 0));
+            Add(bank, "+20 bones", () => tuner.Give(0, 20));
+            Add(bank, "+200 bones", () => tuner.Give(0, 200));
+            Heading("Upgrades");
+            var tiers = Row();
+            Add(tiers, "Every track +1 tier (free)", tuner.UnlockNextTiers);
+            Add(tiers, "Unlock everything", tuner.UnlockAll);
+            Add(tiers, "Reset bank and upgrades", tuner.ResetProgress);
+            Heading("World");
+            var world = Row();
+            m_TuningNight = Add(world, string.Empty, tuner.ToggleNight);
+            m_TuningKeeper = Add(world, string.Empty, () => tuner.SetKeeperPaused(!tuner.KeeperPaused));
+            Heading("Teleport (you)");
+            var places = Row();
+            foreach (var (name, position) in tuner.TeleportTargets())
+            {
+                var at = position;
+                Add(places, name, () => tuner.Teleport(at));
+            }
+            Add(places, "Pauper woods", () => tuner.TeleportToDistrict(District.PauperWoods));
+            Add(places, "Rich row", () => tuner.TeleportToDistrict(District.RichRow));
+            Add(places, "Mass trenches", () => tuner.TeleportToDistrict(District.MassTrenches));
+            m_TuningRefreshAt = 0f;
+            RefreshTuning();
+        }
+
+        private void RefreshTuning()
+        {
+            var tuner = m_Tuner;
+            if (tuner == null || Time.unscaledTime < m_TuningRefreshAt)
+            {
+                return;
+            }
+            m_TuningRefreshAt = Time.unscaledTime + 0.25f;
+            var minutes = tuner.RunTime / 60f;
+            float PerMinute(int amount) => minutes > 0.05f ? amount / minutes : 0f;
+            var bank = tuner.Bank;
+            m_TuningRun.text =
+                $"{(int)minutes}:{(int)(tuner.RunTime % 60f):00} played  ·  {(tuner.IsNight ? "night" : "day")}\n" +
+                $"Banked {tuner.BankedValuables} valuables ({PerMinute(tuner.BankedValuables):F0}/min), {tuner.BankedBones} bones ({PerMinute(tuner.BankedBones):F1}/min)\n" +
+                $"Graves dug {tuner.GravesDug} ({PerMinute(tuner.GravesDug):F1}/min)  ·  caught {tuner.Catches}\n" +
+                $"In the bank now: {(bank != null ? bank.Valuables : 0)} valuables, {(bank != null ? bank.Bones : 0)} bones";
+            var purchases = tuner.Purchases;
+            if (purchases.Count == 0)
+            {
+                m_TuningPurchases.text = "Nothing yet (free unlocks aren't listed).";
+            }
+            else
+            {
+                var text = new System.Text.StringBuilder();
+                for (var i = 0; i < purchases.Count; i++)
+                {
+                    var buy = purchases[i];
+                    var cost = buy.BonePrice > 0 ? $"{buy.Price} + {buy.BonePrice} bones" : $"{buy.Price}";
+                    text.Append($"{(int)(buy.Time / 60f)}:{(int)(buy.Time % 60f):00}  {buy.Tier} ({buy.Track}, {cost})");
+                    if (i < purchases.Count - 1)
+                    {
+                        text.Append('\n');
+                    }
+                }
+                m_TuningPurchases.text = text.ToString();
+            }
+            m_TuningNight.text = tuner.IsNight ? "Make it day" : "Make it night";
+            m_TuningKeeper.text = tuner.KeeperPaused ? "Groundskeeper: resume" : "Groundskeeper: pause";
         }
 
         // ------------------------------------------------------------------ the shed map

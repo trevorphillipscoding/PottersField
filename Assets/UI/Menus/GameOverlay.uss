@@ -554,3 +554,52 @@
 .map-legend__swatch--dug { background-color: rgb(250, 209, 107); }
 .map-legend__swatch--empty { background-color: rgb(217, 51, 38); }
 .map-legend__swatch--safe { background-color: rgb(110, 190, 140); }
+/* Host tuning panel (F1): docked right so the game stays visible. */
+.tuning-overlay {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 460px;
+    padding: var(--pf-space-4);
+}
+
+.tuning-dialog {
+    width: 100%;
+    max-height: 100%;
+    align-items: stretch;
+}
+
+.tuning-body {
+    flex-shrink: 1;
+}
+
+.tuning-heading {
+    margin-top: var(--pf-space-3);
+    margin-bottom: var(--pf-space-1);
+    font-size: var(--pf-fs-body);
+    color: var(--pf-accent-bright);
+    -unity-font-style: bold;
+}
+
+.tuning-line {
+    font-size: var(--pf-fs-body);
+    color: var(--pf-text);
+    white-space: normal;
+}
+
+.tuning-line--dim {
+    color: var(--pf-text-dim);
+}
+
+.tuning-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.tuning-button {
+    margin: 2px;
+    padding: 4px 10px;
+    min-height: 0;
+    font-size: var(--pf-fs-body);
+}

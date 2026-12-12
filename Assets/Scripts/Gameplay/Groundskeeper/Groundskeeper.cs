@@ -238,6 +238,30 @@ namespace PottersField.Gameplay
             }
         }
 
+        /// <summary>Host only, for tuning: while true he stands still and ignores everything.</summary>
+        public bool Paused
+        {
+            get => m_Paused;
+            set
+            {
+                if (m_Paused == value || !IsServer)
+                {
+                    return;
+                }
+                m_Paused = value;
+                if (m_Agent != null && m_Agent.enabled)
+                {
+                    m_Agent.isStopped = value;
+                    if (!value && m_State.Value != GroundskeeperState.Waiting)
+                    {
+                        StartPatrol();
+                    }
+                }
+            }
+        }
+
+        private bool m_Paused;
+
         /// <summary>Host only: who he's chasing, or null.</summary>
         public PlayerController Target => m_Target;
 
@@ -328,6 +352,10 @@ namespace PottersField.Gameplay
             if (m_State.Value == GroundskeeperState.Waiting)
             {
                 TryStart();
+                return;
+            }
+            if (m_Paused)
+            {
                 return;
             }
 

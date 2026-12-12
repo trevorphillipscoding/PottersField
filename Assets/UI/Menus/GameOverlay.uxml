@@ -46,6 +46,15 @@
             <ui:Label text="HE CAUGHT YOU" class="hud-caught__title" picking-mode="Ignore" />
             <ui:Label name="caught-text" class="hud-caught__text" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:VisualElement name="tuning" class="tuning-overlay hidden">
+            <ui:VisualElement class="pf-dialog tuning-dialog">
+                <ui:VisualElement class="shop-header">
+                    <ui:Label text="TUNING" class="pf-dialog__title shop-header__title" />
+                    <ui:Label text="host only · F1" class="shop-header__bank" />
+                </ui:VisualElement>
+                <ui:ScrollView name="tuning-body" class="tuning-body" />
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement name="map" class="pf-overlay hidden">
             <ui:VisualElement class="pf-dialog map-dialog">
                 <ui:VisualElement class="shop-header">

@@ -57,6 +57,9 @@ namespace PottersField.Gameplay
         /// <summary>Host only: loot was banked (client, valuables, bones).</summary>
         public event Action<ulong, int, int> Deposited;
 
+        /// <summary>Host only: a tier was bought (track, the level it's now at).</summary>
+        public event Action<int, int> Bought;
+
         private void Awake()
         {
             // NetworkList must be created in Awake, not at declaration.
@@ -171,7 +174,19 @@ namespace PottersField.Gameplay
             m_Valuables.Value -= tier.Price;
             m_Bones.Value -= tier.BonePrice;
             m_Levels[track] = (byte)(m_Levels[track] + 1);
+            Bought?.Invoke(track, m_Levels[track]);
             return true;
+        }
+
+        /// <summary>Host only, for tuning: sets a track's level without paying (clamped to its tiers).</summary>
+        internal void ServerSetLevel(int track, int level)
+        {
+            if (!IsServer || m_Catalog == null || track < 0 || track >= m_Levels.Count)
+            {
+                return;
+            }
+            var max = m_Catalog.GetTrack(track).Tiers.Length - 1;
+            m_Levels[track] = (byte)Mathf.Clamp(level, 0, Mathf.Max(0, max));
         }
 
         /// <summary>Host only, for testing and tuning: adds to (or, negative, takes from) the bank.</summary>
