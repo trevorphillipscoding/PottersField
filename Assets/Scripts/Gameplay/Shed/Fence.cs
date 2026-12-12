@@ -1,56 +1,59 @@
+using System;
 using Unity.Netcode;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace PottersField.Gameplay
 {
     /// <summary>
-    /// The fence's counter in the shed: no dialogue, you pay from the team bank and the goods appear. Until the
-    /// shop screen (Milestone 2 task 4) it sells the next tier of one catalog track, the shovel by default.
-    /// Players aim at it and hold Interact; the host checks the buyer is at the counter and the team can afford it.
+    /// The fence's counter in the shed: no dialogue, you pay from the team bank and the goods appear. Holding
+    /// Interact on it opens the shop (<see cref="ShopRequested"/>, shown by the game overlay), which lists every
+    /// track in the <see cref="EconomyCatalog"/>. A purchase is a request to the host, which checks the buyer is
+    /// at the counter and the team can afford it; what's bought applies to the whole team.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup]
     public sealed class Fence : NetworkBehaviour, IInteractable
     {
         [SerializeField] private TeamBank m_Bank;
-        [Tooltip("Id of the EconomyCatalog track this counter sells.")]
-        [SerializeField] private string m_Track = TeamBank.ShovelTrack;
-        [Tooltip("Furthest a buyer can stand from the counter, along the ground.")]
+        [Tooltip("Furthest a buyer can stand from the counter, along the ground. The shop closes beyond it.")]
         [SerializeField, Min(0.5f)] private float m_ServerReach = 3f;
+
+        /// <summary>Raised on the local machine when its player opens the shop at a counter.</summary>
+        public static event Action<Fence> ShopRequested;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => ShopRequested = null;
+
+        public TeamBank Bank => m_Bank;
 
         public string GetPrompt(PlayerController player, out bool available)
         {
-            available = false;
-            if (m_Bank == null)
-            {
-                return null;
-            }
-            var next = m_Bank.NextTier(m_Bank.TrackIndex(m_Track));
-            if (next == null)
-            {
-                return "Nothing more for sale";
-            }
-            var cost = next.BonePrice > 0 ? $"{next.Price} and {next.BonePrice} bones" : $"{next.Price}";
-            available = m_Bank.CanAfford(next);
-            return available
-                ? $"Buy {next.Name.ToLowerInvariant()} for the team ({cost} from the bank)"
-                : $"{next.Name}: needs {cost} in the bank ({m_Bank.Valuables} and {m_Bank.Bones} bones banked)";
+            available = m_Bank != null;
+            return available ? "Trade with the fence" : null;
         }
 
-        public void Interact(PlayerController player) => BuyShovelRpc();
+        public void Interact(PlayerController player) => ShopRequested?.Invoke(this);
+
+        /// <summary>Whether a position is close enough to trade (with a little slack for the client's view).</summary>
+        public bool InReach(Vector3 position, float slack = 0f)
+        {
+            var offset = transform.position - position;
+            offset.y = 0f;
+            var reach = m_ServerReach + slack;
+            return offset.sqrMagnitude <= reach * reach;
+        }
+
+        /// <summary>Asks the host to buy the next tier of a catalog track for the team.</summary>
+        public void RequestBuy(int track) => BuyRpc(track);
 
         [Rpc(SendTo.Server)]
-        private void BuyShovelRpc(RpcParams rpcParams = default)
+        private void BuyRpc(int track, RpcParams rpcParams = default)
         {
             var buyer = NetworkManager.SpawnManager.GetPlayerNetworkObject(rpcParams.Receive.SenderClientId);
-            if (buyer == null || m_Bank == null)
+            if (buyer != null && m_Bank != null && InReach(buyer.transform.position))
             {
-                return;
-            }
-            var offset = transform.position - buyer.transform.position;
-            offset.y = 0f;
-            if (offset.sqrMagnitude <= m_ServerReach * m_ServerReach)
-            {
-                m_Bank.TryBuy(m_Bank.TrackIndex(m_Track));
+                m_Bank.TryBuy(track);
             }
         }
     }

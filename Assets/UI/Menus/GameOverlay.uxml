@@ -28,6 +28,18 @@
             <ui:Label text="HE CAUGHT YOU" class="hud-caught__title" picking-mode="Ignore" />
             <ui:Label name="caught-text" class="hud-caught__text" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:VisualElement name="shop" class="pf-overlay hidden">
+            <ui:VisualElement class="pf-dialog shop-dialog">
+                <ui:VisualElement class="shop-header">
+                    <ui:Label text="THE FENCE" class="pf-dialog__title shop-header__title" />
+                    <ui:Label name="shop-bank" class="shop-header__bank" />
+                </ui:VisualElement>
+                <ui:Label text="Paid from the team bank. Whatever you buy, the whole team gets." class="pf-dialog__text pf-dialog__text--dim shop-intro" />
+                <ui:ScrollView name="shop-list" class="shop-list" />
+                <ui:Label name="shop-status" class="shop-status" />
+                <ui:Button name="shop-close" text="Step away from the counter" class="pf-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
         <ui:VisualElement name="pause" class="pf-overlay hidden">
             <ui:VisualElement class="pf-dialog pause-dialog">
                 <ui:Label text="PAUSED" class="pf-dialog__title" />

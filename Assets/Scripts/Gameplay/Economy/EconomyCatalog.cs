@@ -1,4 +1,5 @@
 using System;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 
 namespace PottersField.Gameplay
@@ -30,6 +31,7 @@ namespace PottersField.Gameplay
     /// <see cref="GraveField"/> rolls contents and depth from the district tables.
     /// </summary>
     [CreateAssetMenu(menuName = "Potter's Field/Economy Catalog", fileName = "Economy")]
+    [NoAutoStaticsCleanup] // s_Fallback is a read-only default table.
     public sealed class EconomyCatalog : ScriptableObject
     {
         [Serializable]

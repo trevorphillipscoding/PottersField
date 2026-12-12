@@ -242,3 +242,117 @@
     -unity-text-outline-width: 1px;
     -unity-text-outline-color: rgba(0, 0, 0, 0.6);
 }
+/* ---------- The fence's shop ---------- */
+
+.shop-dialog {
+    width: 820px;
+    max-height: 90%;
+}
+
+.shop-header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: var(--pf-space-2);
+}
+
+.shop-header__title {
+    margin-bottom: 0;
+}
+
+.shop-header__bank {
+    color: var(--pf-accent-bright);
+    font-size: var(--pf-fs-label);
+    -unity-font-style: bold;
+}
+
+.shop-intro {
+    margin-bottom: var(--pf-space-4);
+}
+
+.shop-list {
+    flex-shrink: 1;
+    max-height: 520px;
+    margin-bottom: var(--pf-space-3);
+}
+
+.shop-category {
+    margin: var(--pf-space-3) 0 var(--pf-space-2) 0;
+    color: var(--pf-text-faint);
+    font-size: var(--pf-fs-caption);
+    -unity-font-style: bold;
+    letter-spacing: 3px;
+}
+
+.shop-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: var(--pf-space-2);
+    padding: var(--pf-space-3) var(--pf-space-4);
+    background-color: var(--pf-panel-raised);
+    border-width: 1px 1px 1px 3px;
+    border-color: var(--pf-edge);
+    border-left-color: var(--pf-edge);
+    border-radius: var(--pf-radius);
+}
+
+.shop-row--affordable {
+    border-left-color: var(--pf-accent);
+}
+
+.shop-row__info {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: var(--pf-space-4);
+}
+
+.shop-row__name {
+    color: var(--pf-text);
+    font-size: var(--pf-fs-label);
+    -unity-font-style: bold;
+}
+
+.shop-row__owned {
+    color: var(--pf-text-dim);
+    font-size: var(--pf-fs-body);
+    margin-bottom: var(--pf-space-1);
+}
+
+.shop-row__next {
+    margin-top: var(--pf-space-1);
+    color: var(--pf-text);
+    font-size: var(--pf-fs-body);
+    -unity-font-style: bold;
+    white-space: normal;
+}
+
+.shop-row__desc {
+    color: var(--pf-text-dim);
+    font-size: var(--pf-fs-body);
+    -unity-font-style: italic;
+    white-space: normal;
+}
+
+.shop-row__short {
+    margin-top: var(--pf-space-1);
+    color: var(--pf-danger-bright);
+    font-size: var(--pf-fs-body);
+}
+
+.shop-row__buy {
+    width: 200px;
+    flex-shrink: 0;
+    margin: 0;
+}
+
+.shop-row__price {
+    font-size: var(--pf-fs-body);
+}
+
+.shop-status {
+    min-height: 26px;
+    margin-bottom: var(--pf-space-3);
+    color: var(--pf-accent-bright);
+    font-size: var(--pf-fs-body);
+    white-space: normal;
+}

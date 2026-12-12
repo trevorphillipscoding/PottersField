@@ -13,8 +13,8 @@ namespace PottersField.UI
 {
     /// <summary>
     /// In-game overlay: the crosshair and what Interact would do under it, the loot this player carries, and
-    /// the pause menu (Esc) with invites and leaving. Co-op doesn't stop the world, so "pause" only frees the
-    /// cursor and stops this player's input.
+    /// the pause menu (Esc) with invites and leaving, and the fence's shop. Co-op doesn't stop the world, so a
+    /// menu only frees the cursor and stops this player's input.
     /// </summary>
     [RequireComponent(typeof(PanelRenderer))]
     [DisallowMultipleComponent]
@@ -24,6 +24,12 @@ namespace PottersField.UI
         public VisualElement Root { get; private set; }
 
         public bool IsPaused { get; private set; }
+
+        /// <summary>Whether the fence's shop is open on this machine.</summary>
+        public bool IsShopOpen { get; private set; }
+
+        /// <summary>A menu (pause or shop) has the cursor and this player's input.</summary>
+        public bool InMenu => IsPaused || IsShopOpen;
 
         private PanelRenderer m_Panel;
         private int m_UIVersion;
@@ -63,6 +69,14 @@ namespace PottersField.UI
         private Digger m_Digger;
         private PlayerLoot m_Loot;
         private string m_InteractKey = "E";
+        private VisualElement m_Shop;
+        private Label m_ShopBank;
+        private ScrollView m_ShopList;
+        private Label m_ShopStatus;
+        private Button m_ShopClose;
+        private Fence m_ShopFence;
+        private int[] m_ShopLevels = System.Array.Empty<int>();
+        private int m_ShopSignature;
 
         private void Awake()
         {
@@ -81,12 +95,14 @@ namespace PottersField.UI
         {
             m_Cancel.performed += OnCancel;
             PlayerCatch.LocalCaught += OnLocalCaught;
+            Fence.ShopRequested += OpenShop;
         }
 
         private void OnDisable()
         {
             m_Cancel.performed -= OnCancel;
             PlayerCatch.LocalCaught -= OnLocalCaught;
+            Fence.ShopRequested -= OpenShop;
         }
 
         private void OnNightChanged(bool night)
@@ -196,7 +212,15 @@ namespace PottersField.UI
             m_Invite.clicked += OnInvite;
             m_Leave.clicked += OnLeave;
 
+            m_Shop = root.Q("shop");
+            m_ShopBank = root.Q<Label>("shop-bank");
+            m_ShopList = root.Q<ScrollView>("shop-list");
+            m_ShopStatus = root.Q<Label>("shop-status");
+            m_ShopClose = root.Q<Button>("shop-close");
+            m_ShopClose.clicked += CloseShop;
+
             SetPaused(IsPaused);
+            ShowShop(IsShopOpen);
         }
 
         private void Update()
@@ -226,9 +250,9 @@ namespace PottersField.UI
 
             // The player can spawn after the menu opened; keep its input in step.
             var player = PlayerController.Local;
-            if (player != null && player.InputEnabled == IsPaused)
+            if (player != null && player.InputEnabled == InMenu)
             {
-                player.InputEnabled = !IsPaused;
+                player.InputEnabled = !InMenu;
             }
             if (player != null && m_Digger == null)
             {
@@ -258,6 +282,10 @@ namespace PottersField.UI
             if (IsPaused)
             {
                 RefreshPlayers();
+            }
+            if (IsShopOpen)
+            {
+                RefreshShop(player);
             }
         }
 
@@ -294,7 +322,7 @@ namespace PottersField.UI
             }
 
             m_Crosshair.EnableInClassList("crosshair--target", canDig || canUse || (open != null && state.HasLoot));
-            m_Prompt.EnableInClassList("hidden", prompt == null || IsPaused);
+            m_Prompt.EnableInClassList("hidden", prompt == null || InMenu);
             m_Prompt.EnableInClassList("hud-prompt--quiet", quiet);
             if (prompt != null && m_Prompt.text != prompt)
             {
@@ -324,7 +352,7 @@ namespace PottersField.UI
         private void RefreshBank(PlayerController player)
         {
             var inShed = player != null && m_TeamBank != null && m_TeamBank.InBankArea(player.transform.position);
-            m_Bank.EnableInClassList("hidden", !inShed || IsPaused);
+            m_Bank.EnableInClassList("hidden", !inShed || InMenu);
             if (!inShed)
             {
                 return;
@@ -364,6 +392,10 @@ namespace PottersField.UI
 
         private void SetPaused(bool paused)
         {
+            if (paused && IsShopOpen)
+            {
+                CloseShop();
+            }
             IsPaused = paused;
             if (Root == null)
             {
@@ -371,7 +403,7 @@ namespace PottersField.UI
             }
 
             m_Pause.EnableInClassList("hidden", !paused);
-            m_Crosshair.EnableInClassList("hidden", paused);
+            m_Crosshair.EnableInClassList("hidden", InMenu);
             if (!paused)
             {
                 return;
@@ -466,7 +498,204 @@ namespace PottersField.UI
 
         private void OnCancel(InputAction.CallbackContext context)
         {
+            if (IsShopOpen)
+            {
+                CloseShop();
+                return;
+            }
             SetPaused(!IsPaused);
+        }
+
+        /// <summary>Opens the shop at a counter (the fence raises this when the local player trades).</summary>
+        public void OpenShop(Fence fence)
+        {
+            if (fence == null || IsPaused)
+            {
+                return;
+            }
+            m_ShopFence = fence;
+            m_ShopLevels = System.Array.Empty<int>();
+            m_ShopSignature = 0;
+            ShowShop(true);
+            if (m_ShopStatus != null)
+            {
+                m_ShopStatus.text = string.Empty;
+            }
+            RefreshShop(PlayerController.Local);
+            FocusShop();
+        }
+
+        public void CloseShop()
+        {
+            m_ShopFence = null;
+            ShowShop(false);
+        }
+
+        private void ShowShop(bool open)
+        {
+            IsShopOpen = open && m_ShopFence != null;
+            if (Root == null)
+            {
+                return;
+            }
+            m_Shop.EnableInClassList("hidden", !IsShopOpen);
+            m_Crosshair.EnableInClassList("hidden", InMenu);
+        }
+
+        // Rebuilt only when what it shows changes: the bank, or any track's tier (a teammate may buy too).
+        private void RefreshShop(PlayerController player)
+        {
+            if (m_ShopFence == null || m_ShopList == null)
+            {
+                return;
+            }
+            if (player == null || !m_ShopFence.InReach(player.transform.position, 1f))
+            {
+                CloseShop();
+                return;
+            }
+            var bank = m_ShopFence.Bank;
+            var catalog = bank != null ? bank.Catalog : null;
+            var signature = bank == null ? 0 : System.HashCode.Combine(bank.Valuables, bank.Bones);
+            var trackCount = catalog != null ? catalog.TrackCount : 0;
+            for (var i = 0; i < trackCount; i++)
+            {
+                signature = System.HashCode.Combine(signature, bank.GetLevel(i));
+            }
+            if (signature == m_ShopSignature && m_ShopList.childCount > 0)
+            {
+                return;
+            }
+            m_ShopSignature = signature;
+            m_ShopBank.text = bank != null ? $"{bank.Valuables} valuables  ·  {bank.Bones} bones" : string.Empty;
+
+            // A tier going up while the shop is open is a purchase (ours or a teammate's): say so.
+            if (m_ShopLevels.Length == trackCount)
+            {
+                for (var i = 0; i < trackCount; i++)
+                {
+                    if (bank.GetLevel(i) > m_ShopLevels[i])
+                    {
+                        m_ShopStatus.text = $"{bank.CurrentTier(i)?.Name} bought for the team.";
+                    }
+                }
+            }
+            if (m_ShopLevels.Length != trackCount)
+            {
+                m_ShopLevels = new int[trackCount];
+            }
+            for (var i = 0; i < trackCount; i++)
+            {
+                m_ShopLevels[i] = bank.GetLevel(i);
+            }
+            BuildShopRows(bank, catalog);
+        }
+
+        private void BuildShopRows(TeamBank bank, EconomyCatalog catalog)
+        {
+            m_ShopList.Clear();
+            if (catalog == null || catalog.TrackCount == 0)
+            {
+                m_ShopList.Add(MakeLabel("The fence has nothing to sell today.", "shop-row__desc"));
+                return;
+            }
+            foreach (UpgradeCategory category in System.Enum.GetValues(typeof(UpgradeCategory)))
+            {
+                var header = false;
+                for (var i = 0; i < catalog.TrackCount; i++)
+                {
+                    var track = catalog.GetTrack(i);
+                    if (track.Category != category)
+                    {
+                        continue;
+                    }
+                    if (!header)
+                    {
+                        header = true;
+                        m_ShopList.Add(MakeLabel(category.ToString().ToUpperInvariant(), "shop-category"));
+                    }
+                    m_ShopList.Add(BuildShopRow(bank, track, i));
+                }
+            }
+        }
+
+        private VisualElement BuildShopRow(TeamBank bank, EconomyCatalog.Track track, int index)
+        {
+            var current = bank.CurrentTier(index);
+            var next = bank.NextTier(index);
+            var affordable = next != null && bank.CanAfford(next);
+
+            var row = new VisualElement { name = $"shop-row-{track.Id}" };
+            row.AddToClassList("shop-row");
+            row.EnableInClassList("shop-row--affordable", affordable);
+
+            var info = new VisualElement();
+            info.AddToClassList("shop-row__info");
+            info.Add(MakeLabel(track.Name, "shop-row__name"));
+            info.Add(MakeLabel($"Have: {current?.Name ?? "nothing"}  ·  tier {bank.GetLevel(index) + 1} of {track.Tiers.Length}", "shop-row__owned"));
+            info.Add(MakeLabel(next != null ? $"Next: {next.Name}" : "Nothing better to be had.", "shop-row__next"));
+            if (next != null && !string.IsNullOrEmpty(next.Description))
+            {
+                info.Add(MakeLabel(next.Description, "shop-row__desc"));
+            }
+            if (next != null && !affordable)
+            {
+                var shortValuables = Mathf.Max(0, next.Price - bank.Valuables);
+                var shortBones = Mathf.Max(0, next.BonePrice - bank.Bones);
+                var parts = new List<string>();
+                if (shortValuables > 0) parts.Add($"{shortValuables} valuables");
+                if (shortBones > 0) parts.Add($"{shortBones} bones");
+                info.Add(MakeLabel($"Short {string.Join(" and ", parts)}", "shop-row__short"));
+            }
+            row.Add(info);
+
+            var buy = new Button { name = $"shop-buy-{track.Id}" };
+            buy.AddToClassList("pf-button");
+            buy.AddToClassList("shop-row__buy");
+            buy.EnableInClassList("pf-button--primary", affordable);
+            if (next == null)
+            {
+                buy.text = "Owned";
+                buy.SetEnabled(false);
+            }
+            else
+            {
+                buy.text = next.BonePrice > 0 ? $"{next.Price} + {next.BonePrice} bones" : $"Buy  ·  {next.Price}";
+                buy.SetEnabled(affordable);
+                buy.clicked += () => Buy(index);
+            }
+            row.Add(buy);
+            return row;
+        }
+
+        private static Label MakeLabel(string text, string className)
+        {
+            var label = new Label(text);
+            label.AddToClassList(className);
+            return label;
+        }
+
+        private void Buy(int track)
+        {
+            if (m_ShopFence == null)
+            {
+                return;
+            }
+            m_ShopFence.RequestBuy(track);
+            m_ShopStatus.text = "The fence counts it out…";
+        }
+
+        private void FocusShop()
+        {
+            var first = m_ShopList?.Q<Button>(className: "pf-button--primary");
+            if (first != null)
+            {
+                first.Focus();
+            }
+            else
+            {
+                m_ShopClose?.Focus();
+            }
         }
 
         private static void OnInvite()

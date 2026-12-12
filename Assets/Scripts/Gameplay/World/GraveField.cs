@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Unity.Netcode;
+using Unity.Scripting.LifecycleManagement;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -20,6 +21,7 @@ namespace PottersField.Gameplay
     /// the Groundskeeper) and draws the rest with instancing.
     /// </summary>
     [DisallowMultipleComponent]
+    [NoAutoStaticsCleanup] // s_DefaultLoot is a read-only default table.
     public sealed class GraveField : NetworkBehaviour
     {
         [Serializable]
